@@ -68,6 +68,11 @@ if($action==='media'){
 }
 if($action!==''){
     if($post&&$action==='add')add($user);
+    elseif($post&&$action==='geocode'){
+        require ROOT.'/app/geocode.php';
+        geocode(field('q',180));
+    }
+    elseif($post&&in_array($action,['linkSound','unlinkSound'],true))changeSound($user,$action==='unlinkSound');
     elseif($post&&$action==='remove')removeEntry($user);
     elseif($action!=='list'&& !($post&&$action==='switch'&&localTest()))fail('Onbekende actie.',404);
     respond(['person'=>$user,'people'=>PEOPLE,'local'=>localTest(),'rows'=>listAll()]);
@@ -81,10 +86,10 @@ if($action!==''){
 <link rel="stylesheet" href="assets/leaflet.css"><link rel="stylesheet" href="site.css?v=3">
 <link rel="stylesheet" href="welkom.css?v=3">
 <?php if($user):?>
-<link rel="stylesheet" href="atlas.css?v=3">
-<link rel="stylesheet" href="radio.css?v=3">
+<link rel="stylesheet" href="atlas.css?v=5">
+<link rel="stylesheet" href="radio.css?v=5">
 <?php endif;?>
-<link rel="stylesheet" href="boeken.css?v=3">
+<link rel="stylesheet" href="boeken.css?v=5">
 </head><body>
 <?php if(!$user):?>
 <main class="login"><form id="login" class="paper">
@@ -99,6 +104,8 @@ if($action!==''){
 <dialog id="pop"></dialog><div class="toast" role="status" hidden></div>
 <script src="assets/leaflet.js" defer></script>
 <script src="welkom.js?v=4" defer></script>
-<script src="atlas.js?v=3" defer></script>
-<script src="radio.js?v=3" defer></script>
-<?php endif;?><script src="<?=$user?'?do=journaal&amp;v=3':'site.js?v=2'?>" defer></script></body></html>
+<script src="atlas.js?v=5" defer></script>
+<script src="mixer.js?v=5" defer></script>
+<script src="radio.js?v=5" defer></script>
+<script src="albums.js?v=5" defer></script>
+<?php endif;?><script src="<?=$user?'?do=journaal&amp;v=5':'site.js?v=2'?>" defer></script></body></html>

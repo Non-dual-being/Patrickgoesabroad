@@ -13,6 +13,42 @@
 .all-pics{border-top:2px dashed #d1c09f;padding-top:2rem;margin-bottom:1.3rem}
 .story-album,.again{margin:1.5rem 0}
 .book-note{font:700 1.8rem/1.1 var(--hand);margin:0 0 2rem;overflow-wrap:anywhere}
+.am-panel{background:#dff3ea;border-radius:16px;border:1px solid #b5d8cd;margin:0 0 1.8rem;padding:.7rem 1.35rem}
+.am-head,.am-player,.am-choice{display:flex;align-items:center;gap:1rem}
+.am-head>div,.am-meta{flex:1;min-width:0}
+.am-head h3{margin:0;font-size:clamp(1.2rem,2.1vw,1.65rem);letter-spacing:-.04em}
+.am-head .object{width:72px;flex-shrink:0;transform:rotate(-5deg);filter:drop-shadow(0 4px 2px #4e291c23)}
+.am-head .btn{padding:.68rem 1.05rem}
+.am-head small,.am-meta small,.am-choice small{display:block;color:#365568}
+.am-player{border-top:1px dashed #7daea6;padding:.9rem 0 .4rem}
+.am-player .link{font-size:.875rem}
+.am-player .link[hidden]{display:none}
+.am-meta,.am-choice{overflow-wrap:anywhere}
+.am-meta select{font-size:1rem;font-weight:700;width:100%;padding:.4rem;border:1px solid #7daea6;border-radius:6px;color:var(--ink);background:var(--cream)}
+.am-player audio{height:42px;width:min(36vw,410px)}
+.am-tip{font-size:.95rem;margin:.75rem 0}
+.am-radio{margin-top:1.75rem}
+.am-choice{display:grid;grid-template-columns:1fr auto;gap:.45rem 1rem;padding:1rem 0;border-top:1px dashed #cbbd9f;min-width:0}
+.am-choice b,.am-choice small{grid-column:1/-1}
+.am-choice audio{height:40px;width:100%;min-width:0}
+.am-choice .btn{padding:.6rem 1rem;min-height:40px}
+.am-dialog{width:min(640px,95vw)}
+.am-toggle{margin:0 auto .8rem;max-width:84vw;padding:.45rem 1rem;border-radius:30px;display:flex;align-items:center;gap:.5rem;background:#184363;font-size:.95rem}
+.am-toggle svg{flex-shrink:0}
+.am-toggle span{max-width:60vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.viewer:has(.am-toggle)>img{max-height:64dvh}
+@media(max-width:740px){
+  .am-head,.am-player{flex-wrap:wrap;gap:.65rem}
+  .am-panel{padding:.9rem}
+  .am-head .object{width:56px}
+  .am-head .btn{width:100%}
+  .am-player audio{order:3;width:100%}
+  .am-dialog{padding:1.55rem 1.1rem}
+}
+@media(max-width:500px){
+  .am-choice{display:flex;flex-direction:column;align-items:flex-start}
+  .am-choice .btn{align-self:flex-end}
+}
 .projectcount{font-size:.77rem;line-height:1.25;color:#924022;margin-top:.3rem}
 .composer{width:min(650px,95vw)}
 .composer select{width:100%;border:1px solid #c8c0af;background:#fff;padding:.7rem;border-radius:7px;display:block;margin-top:.25rem;font-size:1rem}

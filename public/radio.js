@@ -2,45 +2,38 @@
 
 window.patrickRadio = function (env) {
   const { a, icon, esc, media, section, item, first, own, entries, notify,
-    effect, stopAudio, getState, getTrip } = env;
+    compose, stopAudio, getState } = env;
   const genres = ['Uitspraak', 'Blooper', 'Muziek', 'Sfeer', 'Patrick', 'Overig'];
-  const effects = [
-    { key: 'car', title: 'Het speelgoedautootje', genre: 'Blooper', duration: 1.8,
-      path: 'M6 22v-5l4-1 4-7h11l5 8 4 1v6h-3M22 24h-8M12 16h16M19 9v7M14 24a4 4 0 1 1-8 0 4 4 0 1 1 8 0M31 24a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 13H1M7 9H3' },
-    { key: 'forest', title: 'Vroege vogels', genre: 'Sfeer', duration: 4.1,
-      path: 'M6 24Q13 23 14 14A8 8 0 0 1 30 14L34 16 29 18Q25 32 6 24ZM25 13h.1M17 17Q18 22 22 19M17 26l-1 4M21 26l1 4M5 13V6l6-2v5M5 13a2 2 0 1 0-4 0 2 2 0 1 0 4 0' },
-    { key: 'puff', title: 'Wie liet daar een Patrick?', genre: 'Patrick', duration: 1.1,
-      path: 'M3 15H20a5 5 0 1 0-5-5M8 20h21a4 4 0 1 0-4-4M3 24h14a4 4 0 1 1-4 4M4 10h5' },
-    { key: 'sea', title: 'Op naar de Adriatische Zee', genre: 'Muziek', duration: 2.7,
-      path: 'M3 20h30l-5 5H8ZM17 4v13H6L17 4ZM21 7v10h9ZM2 29q4-4 8 0t8 0t8 0t8 0' }
-  ];
+  const formats = '.mp3,.m4a,.aac,.wav,.ogg,.webm,audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm,audio/aac';
   const clock = seconds => {
     const n = Math.max(0, Math.round(Number(seconds) || 0));
     return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
   };
   const genreOf = r => genres.includes(r.genre) ? r.genre : 'Overig';
-  const songs = () => entries().filter(r => r.kind === 'audio' && r.files?.[0]);
+  const songs = () => entries().filter(r => r.kind === 'audio' && r.files?.[0]).sort((a, b) => b.id - a.id);
   let board, audio, playing, formSession;
 
   function showPlayer() {
     if (!board?.isConnected) return;
     const player = board.querySelector('.cassette');
     const toggle = player.querySelector('[data-rp-control="toggle"]');
-    const paused = audio?.paused && !audio?.ended;
-    const running = Boolean(playing && !paused);
+    const running = Boolean(audio && !audio.paused && !audio.ended);
+    const empty = !board.querySelector('.rp-song');
     player.classList.toggle('playing', running);
-    player.querySelector('#track').textContent = playing?.title || 'Welke mag het zijn?';
+    player.querySelector('#track').textContent = playing?.title || (empty ? 'De band is nog leeg' : 'Welke mag het zijn?');
     player.querySelector('.rp-credit').textContent = playing
-      ? (playing.key ? 'Huisgeluid' : getState().people[playing.person]) + ' · ' + genreOf(playing)
-      : 'Kies een geluid om af te spelen';
+      ? getState().people[playing.person] + ' · ' + genreOf(playing)
+      : empty ? 'Druk op de microfoon voor de eerste opname.' : 'Kies een geluid om af te spelen';
     toggle.innerHTML = running
       ? '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M4 3h4v14H4zm8 0h4v14h-4z"/></svg>'
-      : icon('play', 20);
-    toggle.setAttribute('aria-label', running ? (audio ? 'Pauzeren' : 'Stoppen') : 'Afspelen');
+      : icon(empty ? 'mic' : 'play', 20);
+    toggle.setAttribute('aria-label', running ? 'Pauzeren' : empty ? 'Geluid toevoegen' : 'Afspelen');
+    const one = board.querySelectorAll('.rp-song').length < 2;
+    for (const key of ['prev', 'next']) player.querySelector('[data-rp-control="' + key + '"]').disabled = one;
     player.querySelector('[data-rp-control="stop"]').disabled = !playing;
     player.querySelector('.rp-progress').hidden = !audio;
     for (const tile of board.querySelectorAll('[data-rp-key]')) {
-      tile.setAttribute('aria-pressed', String(running && tile.dataset.rpKey === String(playing?.id ?? playing?.key)));
+      tile.setAttribute('aria-pressed', String(running && tile.dataset.rpKey === String(playing?.id)));
     }
   }
 
@@ -97,18 +90,8 @@ window.patrickRadio = function (env) {
     }
   }
 
-  function cue(track) {
-    if (!track) return;
-    if (!track.key) return play(track.id);
-    if (track === playing) return stopAudio();
-    effect(track.key);
-    playing = track;
-    showPlayer();
-  }
-
   function render() {
-    const list = songs();
-    const all = [...list, ...effects];
+    const all = songs();
     const tabs = ['Alles', ...genres.filter(g => all.some(r => genreOf(r) === g))];
     const stamp = '<span class="rp-stamp">FM</span>';
     document.querySelector('#main').innerHTML = section('Radio Patrick', 'audio', 'Geluid toevoegen') + `
@@ -127,7 +110,8 @@ window.patrickRadio = function (env) {
           </div>
         </div>
         <div class="rp-library">
-          <div class="rp-filters" role="group" aria-label="Filter op genre">${tabs.map(g => `<button type="button" data-rp-filter="${g}" aria-pressed="${g === 'Alles'}">${g}</button>`).join('')}</div>
+          <h3>Recent toegevoegd</h3>
+          ${all.length ? `<div class="rp-filters" role="group" aria-label="Filter op genre">${tabs.map(g => `<button type="button" data-rp-filter="${g}" aria-pressed="${g === 'Alles'}">${g}</button>`).join('')}</div>` : ''}
           <div class="rp-results"></div>
         </div>
       </div></section>`;
@@ -135,30 +119,26 @@ window.patrickRadio = function (env) {
     let filtered = all;
     function filter(genre) {
       filtered = all.filter(t => genre === 'Alles' || genreOf(t) === genre);
-      const family = filtered.filter(t => !t.key);
-      const pads = filtered.filter(t => t.key);
       for (const tab of board.querySelectorAll('[data-rp-filter]')) tab.setAttribute('aria-pressed', String(tab.dataset.rpFilter === genre));
       board.querySelector('.rp-results').innerHTML = `
-        <h3>Op band in ${esc(getTrip().name)}</h3>
-        ${family.length ? `<div class="rp-family">${family.map(r => `
+        ${filtered.length ? `<div class="rp-family">${filtered.map(r => `
           <div class="rp-song">
             <button type="button" data-act="play" data-v="${esc(r.id)}" data-rp-key="${esc(r.id)}">
               <span class="rp-play">${icon('play', 17)}</span>
-              <span>${esc(r.title)}<small>${first(r.person)} · ${genreOf(r)}${r.place ? ' · ' + esc(r.place) : ''}</small></span>
+              <span class="rp-name">${esc(r.title)}<small>${first(r.person)} · ${genreOf(r)}${r.place ? ' · ' + esc(r.place) : ''}</small></span>
               <span class="rp-time">${r.duration ? clock(r.duration) : ''}</span>
             </button>
-            ${own(r)}
+            <div class="rp-tools">
+              <button type="button" data-rp-remix="${esc(r.id)}" aria-label="Remix maken van ${esc(r.title)}">${icon('music', 16)} Remix</button>
+              ${own(r)}
+            </div>
           </div>`).join('')}</div>` :
-          `<div class="rp-empty"><div>${icon('mic', 23)} ${list.length ? 'Nog geen opnames in dit genre.' : 'Wie praat de eerste cassette vol?'}</div>
-          ${a('compose', 'Neem op of kies een bestand', 'link', 'audio')}</div>`}
-        ${a('compose', icon('music', 18) + ' Sleep hier je geluid of klik om toe te voegen', 'rp-bring', 'audio')}
-        ${pads.length ? `<h3>De huisgeluiden</h3><div class="rp-pads">
-          ${pads.map(p => `<button type="button" data-rp-key="${p.key}" data-rp-sfx="${p.key}">
-            <span class="rp-doodle"><svg aria-hidden="true" width="42" height="40" viewBox="0 0 36 34" stroke="currentColor" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="${p.path}"/></svg>
-            <span class="rp-play">${icon('play', 16)}</span></span>
-            <b>${esc(p.title)}</b><small>${p.genre} · ${clock(p.duration)}</small>
-          </button>`).join('')}
-        </div>` : ''}`;
+          `<div class="rp-empty">
+            <div>${icon('mic', 23)} Wie praat de eerste cassette vol?</div>
+            <p>Spreek je beste Frans in. Zet er een discobeat onder en luister hoe het klinkt met een robotstem.</p>
+            ${a('compose', 'Maak de eerste opname', 'btn', 'audio')}
+          </div>`}
+        ${a('compose', icon('music', 18) + ' Sleep hier je geluid of kies een bestand', 'rp-bring', 'audio')}`;
       showPlayer();
     }
     board.querySelector('.rp-progress input').oninput = e => {
@@ -183,17 +163,23 @@ window.patrickRadio = function (env) {
     board.onclick = e => {
       const b = e.target.closest('button');
       if (!b) return;
-      const { rpFilter, rpControl, rpSfx } = b.dataset;
+      const { rpFilter, rpControl, rpRemix } = b.dataset;
       if (rpFilter) {
         stopAudio();
         filter(rpFilter);
-      } else if (rpSfx) cue(effects.find(t => t.key === rpSfx));
-      else if (rpControl === 'stop') stopAudio();
-      else if (rpControl === 'toggle') cue(playing || filtered[0]);
-      else if (rpControl) {
+      } else if (rpRemix) {
+        const track = all.find(t => String(t.id) === rpRemix);
+        if (!track) return;
+        compose('audio');
+        formSession.remix(track);
+      } else if (rpControl === 'stop') stopAudio();
+      else if (rpControl === 'toggle') {
+        if (filtered.length) play((playing || filtered[0]).id);
+        else compose('audio');
+      } else if (rpControl && filtered.length) {
         const index = filtered.indexOf(playing);
         const pos = rpControl === 'prev' ? Math.max(0, index) - 1 : index + 1;
-        cue(filtered[(pos + filtered.length) % filtered.length]);
+        play(filtered[(pos + filtered.length) % filtered.length].id);
       }
     };
     filter('Alles');
@@ -202,19 +188,67 @@ window.patrickRadio = function (env) {
   function fields() {
     return `<div class="rp-form">
       <label>Genre<select required name="genre">${genres.map(g => '<option>' + g + '</option>').join('')}</select></label>
-      <label class="rp-drop">
-        <input type="file" name="media[]" accept=".mp3,.m4a,.aac,.wav,.ogg,.webm,audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm,audio/aac" aria-label="Kies een geluidsbestand">
-        <strong>${icon('music')} Sleep hier je geluid of kies een bestand</strong>
-        <small>MP3, M4A, AAC, WAV, OGG of WebM · max. 3 min en 16 MB</small>
-      </label>
-      <div class="rp-or">of spreek zelf iets in</div>
-      <div class="rp-recorder">
-        <label>Opnamelimiet<select name="rpLimit">${[1, 2, 3].map(n => '<option value="' + n * 60 + '">' + n + ' min</option>').join('')}</select></label>
-        <button type="button" class="btn outline" data-rp-record>${icon('mic')} Opnemen</button>
+      <div class="rp-source">
+        <label class="rp-drop">
+          <input type="file" name="media[]" accept="${formats}" aria-label="Kies een geluidsbestand">
+          <strong>${icon('music')} Sleep hier je geluid of kies een bestand</strong>
+          <small>MP3, M4A, AAC, WAV, OGG of WebM · max. 3 min en 16 MB</small>
+        </label>
+        <div class="rp-or">of spreek zelf iets in</div>
+        <div class="rp-recorder">
+          <label>Opnamelimiet<select name="rpLimit">${[1, 2, 3].map(n => '<option value="' + n * 60 + '">' + n + ' min</option>').join('')}</select></label>
+          <button type="button" class="btn outline" data-rp-record>${icon('mic')} Opnemen</button>
+        </div>
       </div>
       <small class="rp-status" role="status"></small>
-      <audio controls hidden aria-label="Luister terug"></audio>
-      <small>Op naam van ${esc(getState().people[getState().person])}</small>
+      <small class="rp-tip">Daarna kun je een beat, echo of gekke stem toevoegen.</small>
+      <div class="rp-studio" hidden>
+        <div class="rp-studio-title">
+          <b>${icon('music')} Mixstudio</b>
+          <button type="button" class="link" data-rp-change aria-expanded="false">Ander geluid</button>
+        </div>
+        <div class="rp-dials">
+          <div>
+            <label>Beat
+              <select name="rpBeat">
+                <option value="none">Zonder beat</option>
+                <option value="disco">Disco · 120 bpm</option>
+                <option value="chill">Chill · 90 bpm</option>
+                <option value="party">Feest · 128 bpm</option>
+                <option value="custom">Eigen bestand…</option>
+              </select>
+            </label>
+            <label hidden class="rp-custom">Eigen beat
+              <input type="file" accept="${formats}" data-rp-custom>
+              <small>Tot 3 min en 16 MB. Een korte beat wordt herhaald.</small>
+            </label>
+            <label hidden class="rp-level">Beatvolume <span></span>
+              <input type="range" min="0" max="100" step="1" value="40" name="rpVolume">
+            </label>
+          </div>
+          <div>
+            <label>Effect
+              <select name="rpEffect">
+                <option value="none">Zonder effect</option>
+                <option value="echo">Echo in de bergen</option>
+                <option value="phone">Telefooncel</option>
+                <option value="robot">Robotstem</option>
+                <option value="chipmunk">Heliumstem</option>
+                <option value="giant">Reuzenstem</option>
+                <option value="reverse">Achterstevoren</option>
+              </select>
+            </label>
+            <label hidden class="rp-amount">Sterkte <span></span>
+              <input type="range" min="0" max="100" step="1" value="65" name="rpAmount">
+            </label>
+          </div>
+        </div>
+        <div class="rp-monitor">
+          <small role="status" data-rp-result></small>
+          <audio controls hidden aria-label="Luister terug"></audio>
+        </div>
+        <small>Op naam van ${esc(getState().people[getState().person])}</small>
+      </div>
     </div>`;
   }
 
@@ -224,23 +258,27 @@ window.patrickRadio = function (env) {
     formSession = null;
   }
 
-  // Some browser recordings lack a finite duration in their WebM header.
-  async function durationOf(file, preview) {
-    const fromHeader = await new Promise(resolve => {
-      const finish = value => {
-        clearTimeout(timeout);
-        preview.onloadedmetadata = preview.onerror = null;
-        resolve(value);
-      };
-      const timeout = setTimeout(() => finish(null), 4200);
-      preview.onloadedmetadata = () => finish(preview.duration);
-      preview.onerror = () => finish(null);
-      preview.load();
-    });
-    if (Number.isFinite(fromHeader) && fromHeader > 0) return fromHeader;
-    const decoder = new OfflineAudioContext(1, 1, 16000);
-    const buffer = await decoder.decodeAudioData(await file.arrayBuffer());
-    return buffer.duration;
+  // Niet alle WebM-opnames hebben een duur in de kop.
+  async function durationOf(file) {
+    const probe = new Audio(), url = URL.createObjectURL(file);
+    try {
+      const seconds = await new Promise(resolve => {
+        const finish = value => { clearTimeout(timeout); resolve(value); };
+        const timeout = setTimeout(() => finish(null), 4200);
+        probe.onloadedmetadata = () => finish(probe.duration);
+        probe.onerror = () => finish(null);
+        probe.preload = 'metadata';
+        probe.src = url;
+      });
+      if (Number.isFinite(seconds) && seconds > 0) return seconds;
+      const decoder = new OfflineAudioContext(1, 1, 16000);
+      return (await decoder.decodeAudioData(await file.arrayBuffer())).duration;
+    } finally {
+      probe.onloadedmetadata = probe.onerror = null;
+      probe.removeAttribute('src');
+      probe.load();
+      URL.revokeObjectURL(url);
+    }
   }
 
   function setupForm(form) {
@@ -249,26 +287,96 @@ window.patrickRadio = function (env) {
     const root = form.querySelector('.rp-form');
     const drop = root.querySelector('.rp-drop');
     const input = drop.querySelector('input');
-    const limit = root.querySelector('select[name="rpLimit"]');
+    const source = root.querySelector('.rp-source');
+    const studio = root.querySelector('.rp-studio');
+    const change = root.querySelector('[data-rp-change]');
+    const tip = root.querySelector('.rp-tip');
+    const custom = root.querySelector('[data-rp-custom]');
+    const {rpBeat: beat, rpVolume: volume, rpEffect: effect, rpAmount: amount, rpLimit: limit} = form.elements;
     const record = root.querySelector('[data-rp-record]');
     const preview = root.querySelector('audio');
     const status = root.querySelector('.rp-status');
-    let recorder, stream, interval, timeout, url, clip, seconds, loading, message, disposed = false;
+    const result = root.querySelector('[data-rp-result]');
+    const controller = new AbortController();
+    let recorder, stream, interval, timeout, url, clip, output, loading, message, disposed = false;
+    let version = 0, renderQueue = Promise.resolve(), remixing = false;
     function report(text, error = false) {
       status.textContent = text;
       status.classList.toggle('rp-error', error);
       message = error ? text : '';
     }
-    function clearSample() {
-      clip = seconds = null;
+    function clearPreview() {
+      output = null;
       preview.pause();
       preview.hidden = true;
       preview.removeAttribute('src');
       if (url) URL.revokeObjectURL(url);
       url = null;
     }
+    function clearSample() {
+      version++;
+      clip = null;
+      remixing = false;
+      clearPreview();
+      source.hidden = false;
+      change.setAttribute('aria-expanded', 'false');
+      change.textContent = 'Ander geluid';
+      studio.hidden = true;
+      tip.hidden = false;
+    }
+    change.onclick = () => {
+      source.hidden = !source.hidden;
+      change.setAttribute('aria-expanded', String(!source.hidden));
+      change.textContent = source.hidden ? 'Ander geluid' : 'Behoud deze opname';
+      if (!source.hidden) {
+        preview.pause();
+        input.focus();
+      }
+    };
+    function labelLevel(slider) {
+      slider.parentElement.querySelector('span').textContent = slider.value + '%';
+      slider.setAttribute('aria-valuetext', slider.value + '%');
+    }
+    function mix() {
+      if (!clip || disposed) return;
+      const ticket = ++version;
+      const opts = {
+        beat: beat.value, beatFile: custom.files[0],
+        effect: effect.value, volume: volume.valueAsNumber / 100, amount: amount.valueAsNumber / 100
+      };
+      custom.parentElement.hidden = opts.beat !== 'custom';
+      volume.parentElement.hidden = opts.beat === 'none';
+      amount.parentElement.hidden = ['none','reverse'].includes(opts.effect);
+      labelLevel(volume);
+      labelLevel(amount);
+      clearPreview();
+      result.classList.remove('rp-error');
+      const changed = (opts.beat !== 'none' && opts.volume > 0) || (opts.effect !== 'none' && (opts.amount > 0 || opts.effect === 'reverse'));
+      result.textContent = changed ? 'Je mix wordt gemaakt…' : 'Je opname';
+      // Eén render tegelijk. Snelle schuifbewegingen mogen het laatste resultaat
+      // niet overschrijven. Opslaan gebruikt precies wat de speler laat horen.
+      renderQueue = renderQueue.then(async () => {
+        if (ticket !== version) return;
+        if (opts.beat === 'custom' && !opts.beatFile) throw Error('Kies een bestand voor je beat.');
+        const file = changed ? await window.patrickMix(clip, opts) : clip;
+        if (ticket !== version) return;
+        output = file;
+        preview.src = url = URL.createObjectURL(file);
+        preview.hidden = false;
+        result.textContent = changed ? 'Beluister je mix. Zo wordt hij opgeslagen.' : 'Luister je opname terug';
+      }).catch(err => {
+        if (ticket !== version) return;
+        result.classList.add('rp-error');
+        result.textContent = err.message || 'Mixen lukt niet. Probeer een ander effect.';
+      });
+    }
+    beat.onchange = effect.onchange = custom.onchange = mix;
+    for (const slider of [volume, amount]) {
+      slider.oninput = () => labelLevel(slider);
+      slider.onchange = mix;
+    }
     function lock(locked) {
-      input.disabled = limit.disabled = locked;
+      change.disabled = input.disabled = limit.disabled = locked;
       drop.classList.toggle('rp-disabled', locked);
     }
     function release() {
@@ -296,24 +404,43 @@ window.patrickRadio = function (env) {
     async function select(files, recorded = false) {
       if (disposed || recorder || !files.length) return;
       clearSample();
+      const ticket = version;
       if (files.length !== 1) return fail('Kies één geluid tegelijk.');
       const file = files[0];
       if (!file.size || file.size > 16 * 1024 * 1024) return fail('Kies een geluidsbestand tot 16 MB.');
       if (!/\.(mp3|wav|m4a|aac|ogg|webm)$/i.test(file.name)) return fail('Kies een MP3, WAV, M4A, AAC, OGG of WebM.');
-      const source = url = URL.createObjectURL(file);
-      preview.src = source;
       report('Even luisteren naar de lengte…');
       try {
-        const duration = await durationOf(file, preview);
-        if (disposed || source !== url) return;
+        const duration = await durationOf(file);
+        if (ticket !== version) return;
         if (!Number.isFinite(duration) || duration <= 0) return fail('Dit geluid heeft geen afspeelbare lengte.');
-        if (duration > 180) return fail('Je geluid duurt langer dan 3 minuten. Kies een korter fragment.');
+        if (duration > 180.25) return fail('Je geluid duurt langer dan 3 minuten. Kies een korter fragment.');
         clip = file;
-        seconds = duration;
-        report((recorded ? 'Je opname' : file.name) + ' · ' + clock(seconds));
-        preview.hidden = false;
+        report((recorded ? 'Je opname' : file.name) + ' · ' + clock(duration));
+        tip.hidden = source.hidden = true;
+        studio.hidden = false;
+        mix();
       } catch {
-        if (!disposed && source === url) fail('Kan de lengte niet bepalen. Probeer een ander bestand.');
+        if (ticket === version) fail('Kan de lengte niet bepalen. Probeer een ander bestand.');
+      }
+    }
+    async function loadTrack(row) {
+      clearSample();
+      const ticket = version;
+      report('Origineel ophalen…');
+      try {
+        const res = await fetch(media(row.files[0].id), {signal: controller.signal});
+        if (!res.ok) throw Error();
+        const file = await res.blob();
+        if (ticket !== version) return;
+        clip = file;
+        remixing = true;
+        report('Remix van ' + row.title + ' · Het origineel blijft bewaard.');
+        tip.hidden = source.hidden = true;
+        studio.hidden = false;
+        mix();
+      } catch {
+        if (ticket === version) fail('Het origineel kon niet worden geladen.');
       }
     }
     input.onchange = () => {
@@ -380,8 +507,14 @@ window.patrickRadio = function (env) {
     formSession = {
       form,
       accept(files) { loading = select(files); },
+      remix(row) {
+        form.elements.title.value = row.title.slice(0, 92) + ' · remix';
+        form.elements.genre.value = genreOf(row);
+        loading = loadTrack(row);
+      },
       dispose() {
         disposed = true;
+        controller.abort();
         if (recorder) {
           recorder.onstop = recorder.onerror = null;
           endRecording();
@@ -395,10 +528,14 @@ window.patrickRadio = function (env) {
         await pending;
         if (disposed || loading !== pending || recorder || record.disabled) throw Error('Controleer je opname en probeer opnieuw.');
         if (!clip) throw Error(message || 'Kies eerst een geluidsbestand of neem iets op.');
-        data.set('media[]', clip, clip.name);
+        const ticket = version;
+        await renderQueue;
+        if (ticket !== version) throw Error('Je mix is veranderd. Luister nog eens en sla hem dan op.');
+        if (!output) throw Error(result.textContent || 'Kies een ander effect.');
+        if (output === clip && remixing) throw Error('Kies een beat of effect voor je remix.');
+        data.set('media[]', output, output.name);
         data.set('genre', form.elements.genre.value);
-        data.set('duration', String(Math.max(0.001, Math.round(seconds * 1000) / 1000)));
-        data.delete('rpLimit');
+        for (const field of ['rpLimit','rpBeat','rpVolume','rpEffect','rpAmount']) data.delete(field);
       }
     };
   }

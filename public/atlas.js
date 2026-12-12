@@ -1,4 +1,4 @@
-// De zoekindex blijft in het geopende reisboek. Alleen de kaarttegels komen van buiten.
+// Herinneringen worden lokaal doorzocht. Alleen de afzonderlijke adreszoeker gebruikt geocodering.
 (() => {
   'use strict';
   let nextScope = null;
@@ -13,6 +13,99 @@
     album: ['Album', 'Albums', 'cam', 'album', 'Open album'],
     photo: ['Foto', 'Foto’s', 'cam', 'photo', 'Bekijk foto'],
     trip: ['Reis', 'Reizen', 'bag', 'choose', 'Naar de reis']
+  };
+
+  // Deze zoekbalk kan ook in een bestaand formulier staan. Stuur alleen de
+  // adresregel mee, nooit de titel, de foto's of andere velden uit het reisboek.
+  window.patrickAddress = ({container, api, onSelect, onReset}) => {
+    container.classList.add('ph-address');
+    container.innerHTML = `
+      <div class="address-entry" role="search" aria-label="Adres zoeken">
+        <input type="search" aria-label="Adres of plaats" placeholder="Straat, huisnummer en plaats" enterkeyhint="search" autocomplete="off" maxlength="160">
+        <button type="button" class="btn address-submit">Zoek</button>
+      </div>
+      <small class="address-credit">Alleen je zoekopdracht gaat naar Photon (Komoot). Adressen © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>.</small>
+      <div class="address-status" role="status" aria-live="polite"></div>
+      <div class="address-results"></div>`;
+    const input = container.querySelector('input');
+    const submit = container.querySelector('.address-submit');
+    const status = container.querySelector('.address-status');
+    const list = container.querySelector('.address-results');
+    let revision = 0;
+    function clearResults() {
+      revision++;
+      submit.disabled = false;
+      list.replaceChildren();
+      status.textContent = '';
+      onReset?.();
+    }
+    function showResults(results) {
+      list.replaceChildren();
+      status.textContent = results.length === 1 ? '1 adres gevonden. Kies het adres op de kaart.' :
+        results.length + ' adressen gevonden. Kies een plek.';
+      for (const place of results) {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'address-result';
+        row.textContent = place.label;
+        row.addEventListener('click', () => {
+          list.replaceChildren();
+          status.textContent = '';
+          if (results.length > 1) {
+            const back = document.createElement('button');
+            back.type = 'button';
+            back.className = 'link address-again';
+            back.textContent = 'Ander resultaat kiezen';
+            back.onclick = () => {
+              showResults(results);
+              list.firstElementChild.focus();
+            };
+            list.append(back);
+          }
+          onSelect(place);
+        });
+        list.append(row);
+      }
+    }
+    async function lookup() {
+      if (submit.disabled) return;
+      const q = input.value.trim();
+      clearResults();
+      if (q.length < 3) {
+        status.textContent = 'Vul minstens drie tekens in.';
+        input.focus();
+        return;
+      }
+      const current = revision;
+      const data = new FormData();
+      data.set('q', q);
+      submit.disabled = true;
+      status.textContent = 'Adres zoeken…';
+      try {
+        const answer = await api('geocode', data);
+        if (current !== revision || !container.isConnected) return;
+        const results = answer.results.map(({lat, lng, label}) => ({lat:Number(lat), lng:Number(lng), label}))
+          .filter(p => typeof p.label === 'string' && p.label && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180);
+        if (results.length) showResults(results);
+        else status.textContent = 'Geen adres gevonden. Probeer ook de plaats of het land erbij.';
+      } catch (error) {
+        if (current === revision) status.textContent = error.message || 'Adres zoeken lukt nu niet. Probeer het later nog eens.';
+      } finally {
+        if (current === revision) submit.disabled = false;
+      }
+    }
+    input.addEventListener('input', clearResults);
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        lookup();
+      }
+    });
+    submit.addEventListener('click', lookup);
+    return {
+      focus(query = '') { input.value = query; input.focus(); },
+      reset() { input.value = ''; clearResults(); }
+    };
   };
 
   function indexBook(env) {
@@ -101,12 +194,17 @@
           </div>
           <div class="atlas-search" role="search">
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg>
-            <input id="atlas-q" type="search" autocomplete="off" maxlength="160" placeholder="Zoek een plek, naam of herinnering" aria-label="Zoek een plek, naam of herinnering">
+            <input id="atlas-q" type="search" autocomplete="off" maxlength="160" placeholder="Zoek in herinneringen" aria-label="Zoek een plek, naam of herinnering in het reisboek">
           </div>
           <select aria-label="Soort herinnering" id="atlas-kind">
             <option value="">Alle soorten</option>
             ${Object.entries(kinds).map(([v,k]) => `<option value="${v}">${k[1]}</option>`).join('')}
           </select>
+          <button type="button" class="btn outline atlas-address-open">${icon('pin',18)} Adres zoeken</button>
+        </div>
+        <div class="atlas-address-tools" hidden>
+          <div class="atlas-address-search"></div>
+          <button type="button" class="btn outline atlas-address-close">${icon('first',18)} Herinneringen</button>
         </div>
         <div class="atlasgrid">
           <div class="atlas-paper">
@@ -136,6 +234,49 @@
     const zoom = r => r.kind === 'trip' ? 6 : 14;
     const firstName = r => r.by.split(' ')[0];
     let matches = [];
+    let addressPin;
+    const tools = root.querySelector('.atlas-tools');
+    const addressTools = root.querySelector('.atlas-address-tools');
+    const addressOpen = root.querySelector('.atlas-address-open');
+    const address = window.patrickAddress({
+      container:root.querySelector('.atlas-address-search'), api:env.api,
+      onReset() { addressPin?.remove(); addressPin = null; },
+      onSelect(place) {
+        addressPin?.remove();
+        const xy = [place.lat, place.lng];
+        const box = document.createElement('div');
+        box.className = 'atlas-popup atlas-address-popup';
+        box.innerHTML = `<strong>${esc(place.label)}</strong>
+          <small>Reis · ${esc(trip.name)}</small>
+          <button type="button" class="link">${icon('plus',16)} Hier iets toevoegen</button>`;
+        box.querySelector('button').onclick = () => env.savePlace(place);
+        map.setView(xy, 16, {animate:false});
+        addressPin = L.marker(xy, {
+          icon:pin('pin','address-pin'), title:place.label, alt:place.label, zIndexOffset:1000
+        }).addTo(map);
+        addressPin.bindPopup(box,{maxWidth:Math.min(260, Math.max(165,mapEl.clientWidth - 80)),autoPanPadding:[15,15]}).openPopup();
+        box.querySelector('button').focus({preventScroll:true});
+        const rect = mapEl.getBoundingClientRect();
+        if (rect.bottom > window.innerHeight || rect.top < 0) mapEl.scrollIntoView({block:'center'});
+      }
+    });
+    function showAddresses(query) {
+      map.closePopup();
+      tools.hidden = true;
+      addressTools.hidden = false;
+      address.focus(query);
+    }
+    function hideAddresses() {
+      if (addressTools.hidden) return;
+      address.reset();
+      addressTools.hidden = true;
+      tools.hidden = false;
+    }
+    addressOpen.onclick = () => showAddresses();
+    root.querySelector('.atlas-address-close').onclick = () => {
+      fit();
+      addressOpen.focus();
+    };
 
     for (const b of root.querySelectorAll('[data-act="scope"]')) {
       b.setAttribute('aria-pressed',String(b.classList.contains('on')));
@@ -162,6 +303,7 @@
     }
     function fit() {
       if (!mapEl.isConnected) return;
+      hideAddresses();
       map.closePopup();
       const places = [...markers.values()].map(m => m.getLatLng());
       if (places.length > 1) map.fitBounds(places, {padding:[35,53],maxZoom:15,animate:false});
@@ -193,6 +335,7 @@
     }
     function focus(r) {
       if (!r?.xy) return;
+      hideAddresses();
       const marker = markers.get(groupKey(r.xy));
       if (!marker) return;
       map.setView(r.xy, zoom(r), {animate:false});
@@ -237,6 +380,7 @@
         found.innerHTML = `<div class="atlas-empty">${icon('map',34)}<h3>Even verdwaald?</h3>
           <p>Probeer een andere plek of naam.</p>
           <button type="button" class="link" data-atlas-clear>Wis filters</button>
+          ${input.value.trim() ? '<button type="button" class="link" data-atlas-address>Zoek als adres</button>' : ''}
           ${showAll ? '' : a('scope','Zoek in alle reizen','btn','all')}</div>`;
       }
       found.scrollTop = 0;
@@ -259,6 +403,7 @@
       const b = event.target.closest('button');
       if (!b) return;
       if (b.hasAttribute('data-atlas-focus')) focus(records[Number(b.dataset.atlasFocus)]);
+      else if (b.hasAttribute('data-atlas-address')) showAddresses(input.value);
       else if (b.hasAttribute('data-atlas-clear')) {
         input.value = kind.value = '';
         search();
