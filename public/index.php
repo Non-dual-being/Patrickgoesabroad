@@ -59,7 +59,7 @@ if($action==='media'){
     if(!is_string($id))fail('Ongeldig bestand');
     if(ctype_digit($id)&&(int)$id>=1&&(int)$id<=20){
         $n=(int)$id;
-        serve(FAMILY.'/album/'.$n.($n===16?'.webp':'.jpg'),$n===16?'image/webp':'image/jpeg');
+        serve(FAMILY.'/album/'.$n.'.jpg','image/jpeg');
     }
     if(!preg_match('/^[a-f0-9]{32}$/D',$id))fail('Onbekend bestand',404);
     $type=query('SELECT mime FROM media WHERE id=?',[$id])->fetchColumn();
@@ -98,7 +98,7 @@ if($action!==''){
 <footer><button class="logo" data-go="home"><img src="assets/patrick.svg" alt="">Patrick Holidays</button><p>Reisbureau voor mensen die elkaar toch al kennen.</p><button data-act="profile" id="footProfile"></button></footer>
 <dialog id="pop"></dialog><div class="toast" role="status" hidden></div>
 <script src="assets/leaflet.js" defer></script>
-<script src="welkom.js?v=3" defer></script>
+<script src="welkom.js?v=4" defer></script>
 <script src="atlas.js?v=3" defer></script>
 <script src="radio.js?v=3" defer></script>
 <?php endif;?><script src="<?=$user?'?do=journaal&amp;v=3':'site.js?v=2'?>" defer></script></body></html>

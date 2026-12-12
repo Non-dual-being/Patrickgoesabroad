@@ -8,10 +8,10 @@
     [7, 1060, 1180, 664, -19],
     [2, 698, 584, 426, 8],
     [13, 310, 466, 434, 29],
-    [16, 529, 793, 176, 5],
+    [16, 1241, 551, 242, 7],
     [3, 891, 1400, 580, -34]
   ];
-  const key = 'patrick-holidays.welkom.1';
+  const key = 'patrick-holidays.welkom.2';
   let seen = false;
   try { seen = localStorage.getItem(key) === 'ja'; } catch { /* privésessie */ }
 
