@@ -12,7 +12,14 @@ header('Permissions-Policy: microphone=(self), geolocation=(), camera=()');
 session_name('ph_session');
 ini_set('session.gc_maxlifetime','86400');
 ini_set('session.use_strict_mode','1');
-session_set_cookie_params(['lifetime'=>0,'path'=>'/','httponly'=>true,'secure'=>!empty($_SERVER['HTTPS'])||!localTest()&&!str_starts_with($_SERVER['HTTP_HOST']??'','127.0.0.1:'),'samesite'=>'Strict']);
+// Een PHP-FPM-pool kan Secure en HttpOnly al onwijzigbaar aanzetten.
+// Stel de overige opties afzonderlijk in zodat ook SameSite wordt toegepast.
+$secure = !empty($_SERVER['HTTPS']) || (!localTest() && !str_starts_with($_SERVER['HTTP_HOST']??'','127.0.0.1:'));
+ini_set('session.cookie_samesite','Strict');
+ini_set('session.cookie_lifetime','0');
+ini_set('session.cookie_path','/');
+if(!ini_get('session.cookie_httponly'))ini_set('session.cookie_httponly','1');
+if($secure && !ini_get('session.cookie_secure'))ini_set('session.cookie_secure','1');
 session_start();
 header('Cache-Control: no-store');
 if(localTest())$_SESSION['person']??=array_key_last(PEOPLE);
@@ -34,7 +41,7 @@ if($action==='login'&&$post){
     query('DELETE FROM limited WHERE key=?',[$key]);
     session_regenerate_id(true);$_SESSION=['person'=>$id];respond(['ok'=>true]);
 }
-if($action==='logout'&&$post){$_SESSION=[];session_destroy();setcookie('ph_session','',time()-3600,'/');respond(['ok'=>true]);}
+if($action==='logout'&&$post){$_SESSION=[];session_destroy();setcookie('ph_session','',['expires'=>time()-3600,'path'=>'/','secure'=>$secure,'httponly'=>true,'samesite'=>'Strict']);respond(['ok'=>true]);}
 if($action!==''&&!$user)fail('Log eerst in.',401);
 if($action==='switch'&&$post&&localTest()&&isset(PEOPLE[field('id')]))$_SESSION['person']=$user=field('id');
 $csrf=$_SESSION['csrf'];
