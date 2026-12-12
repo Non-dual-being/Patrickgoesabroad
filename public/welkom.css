@@ -1,0 +1,89 @@
+/* De duikbril wordt na inloggen een patrijspoort met zes portretten. */
+.login img[src$="zeester.svg"]{margin:-1.35rem auto .3rem;transform:rotate(-8deg)}
+body:has(.ph-welkom[open]){overflow:hidden}
+dialog.ph-welkom[open]{
+  position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;
+  margin:0;padding:0;border-radius:0;text-align:center;isolation:isolate;
+  background:linear-gradient(165deg,#88dfde,#c6f4e3 50%,#ffe8b0 91%);
+  animation:ph-zicht .25s ease-out both;
+}
+.ph-welkom::backdrop{background:var(--ink);backdrop-filter:none}
+.ph-oceaan,.ph-oceaan::after{
+  position:absolute;inset:0;pointer-events:none;z-index:-1;overflow:hidden;
+}
+.ph-oceaan::after{content:"";background:url(assets/paper.svg);opacity:.14}
+.ph-oceaan svg{position:absolute;left:-5%;width:110%;height:38%;bottom:-1px;animation:ph-getij 4s ease-in-out infinite alternate}
+.ph-oceaan i{
+  position:absolute;left:var(--x);bottom:0;width:var(--w);aspect-ratio:1;border-radius:50%;
+  border:2px solid #fff9;box-shadow:inset 4px 4px #fff3,inset -2px -3px #12899820;
+  animation:ph-bel 6s var(--t) linear infinite;
+}
+.ph-oceaan i::before{content:"";position:absolute;left:17%;top:12%;width:24%;height:20%;border-radius:50%;background:#fff8;transform:rotate(-28deg)}
+.ph-oceaan i:nth-of-type(1){--x:7%;--w:4.7vmin;--t:-3.3s}
+.ph-oceaan i:nth-of-type(2){--x:13%;--w:2.1vmin;--t:-1s}
+.ph-oceaan i:nth-of-type(3){--x:24%;--w:3vmin;--t:-4.7s}
+.ph-oceaan i:nth-of-type(4){--x:80%;--w:4vmin;--t:-4s}
+.ph-oceaan i:nth-of-type(5){--x:88%;--w:7.2vmin;--t:-1.7s}
+.ph-oceaan i:nth-of-type(6){--x:93%;--w:2.7vmin;--t:-3s}
+.ph-programma{
+  min-height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  padding:clamp(12px,3dvh,42px) 2vw max(12px,env(safe-area-inset-bottom));
+  gap:clamp(6px,1.3dvh,22px);
+}
+.ph-post{display:flex;align-items:center;gap:.45em;font:400 clamp(1.5rem,min(4dvh,7vw),3rem)/1.15 var(--logo);transform:rotate(-3deg)}
+.ph-post::before,.ph-post::after{content:"";width:1.75em;height:.18em;border-block:2px solid #0c294690}
+.ph-programma h2{
+  font-size:clamp(1.72rem,min(8.7dvh,10.75vw),6.8rem);padding:0;margin:0;
+  text-shadow:.04em .04em var(--paper);transform:rotate(-2.5deg);line-height:1.14;
+}
+.ph-duiker{
+  position:relative;width:min(88vw,55dvh,635px);aspect-ratio:1;flex-shrink:0;
+  filter:drop-shadow(3px 10px 0 #05495d24);animation:ph-duik .59s cubic-bezier(.25,.68,.26,1.25) both,ph-dobber 2.8s .6s ease-in-out infinite alternate;
+}
+.ph-duiker>img{width:100%;height:100%}
+.ph-venster{position:absolute;inset:31.7%;overflow:hidden;border-radius:50%;isolation:isolate}
+.ph-venster:not(:empty){background:#9cded9}
+.ph-venster>div{position:absolute;inset:0;animation:ph-wissel .25s cubic-bezier(.22,.6,.34,1.26) both}
+.ph-venster img{position:absolute;max-width:none;height:auto;left:50%;top:50%}
+.ph-venster:not(:empty)::after{
+  content:"";position:absolute;inset:0;border-radius:50%;
+  box-shadow:inset 0 2px 6px #0826434d;
+  background:radial-gradient(ellipse at 22% 15%,#fff8,transparent 23%),linear-gradient(130deg,#fff1 23%,transparent 23% 74%,#fff2 74% 77%,transparent 77%);
+}
+.ph-balk,.ph-balkknoppen{display:flex;align-items:center;justify-content:center}
+.ph-balk{gap:9px;padding:.4rem .8rem;border-radius:30px;background:#0c2946}
+.ph-balk i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--paper);transition:background .15s,scale .2s}
+.ph-balk .ph-actief{background:#ffcf56;border-color:#ffcf56;scale:1.14}
+.ph-balkknoppen{gap:clamp(.65rem,3vw,1.6rem);padding:.25rem .4rem}
+.ph-balkknoppen button{min-height:44px;font-size:clamp(.84rem,3.8vw,1rem);white-space:nowrap}
+.ph-balkknoppen button:focus-visible{outline:3px solid white;outline-offset:3px}
+.ph-freeze,.ph-again{color:var(--ink);background:#fffaf0ea;border-radius:28px;padding-inline:.7em}
+.ph-freeze{order:-1}
+.ph-freeze,.ph-again{min-width:4.4em}
+.ph-skip{box-shadow:0 3px 0 var(--ink);background:#ffcf56;color:var(--ink);padding:.78rem clamp(.54rem,3vw,1.4rem)}
+.ph-skip:hover{box-shadow:0 5px 0 var(--ink)}
+.ph-welkom.ph-stil *{animation-play-state:paused}
+@keyframes ph-zicht{from{opacity:0}}
+@keyframes ph-duik{from{transform:translateY(42%) rotate(-24deg) scale(.65);opacity:0}to{transform:none;opacity:1}}
+@keyframes ph-dobber{from{translate:0 1.8%;rotate:-5deg}to{translate:0 -1.5%;rotate:5deg}}
+@keyframes ph-getij{to{translate:4% 2%}}
+@keyframes ph-bel{from{transform:translate(0,100%)}to{transform:translate(2vw,-110dvh)}}
+@keyframes ph-wissel{from{scale:1.13;opacity:1;rotate:-12deg}to{scale:1;opacity:1;rotate:0deg}}
+@media (max-aspect-ratio:3/5){
+  .ph-programma{gap:2.3dvh}
+  .ph-oceaan svg{height:42%}
+}
+@media(max-height:500px){
+  .ph-post{display:none}
+  .ph-duiker{width:min(50dvh,70vw)}
+  .ph-programma{gap:4px;padding-block:4px}
+  .ph-balk{padding:.24rem .55rem}
+}
+@media(max-width:305px){
+  .ph-balkknoppen{gap:5px;padding-inline:0}
+  .ph-freeze,.ph-again{padding-inline:.25em}
+  .ph-skip svg{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .ph-oceaan i{bottom:calc(var(--x)*.9)}
+}

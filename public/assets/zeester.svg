@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 440" fill="none" stroke="#0c2946" stroke-linecap="round" stroke-linejoin="round" stroke-width="5">
+  <title>De zeester van Patrick Holidays met een duikbril en snorkel</title>
+  <defs>
+    <path id="star" d="M170 125C184 86 180 23 213 19C247 15 271 82 278 123C283 150 307 157 343 146C390 132 408 106 420 125C442 161 384 219 337 248C302 269 361 322 360 383C359 426 322 419 279 385C251 363 238 340 217 343C187 347 134 430 94 409C63 393 106 318 114 286C124 247 22 230 13 171C7 132 38 139 93 160C129 174 158 161 170 125Z"/>
+    <path id="tube" d="M283 271C313 274 324 255 323 230L317 111Q316 85 343 71L357 64"/>
+    <g id="dot" stroke="none">
+      <circle r="8" fill="#dc395a"/>
+      <path d="M-7 4Q-4 13 6 6" stroke="#ffc2be" stroke-width="3"/>
+      <circle cx="-2" cy="-2" r="3" fill="#ff8973"/>
+    </g>
+    <g id="screw">
+      <circle cy="-92" r="4.3" fill="#fff6bb" stroke-width="2.5"/>
+      <path d="M-1 -91l2 -2" stroke-width="1.5"/>
+    </g>
+    <clipPath id="cut"><use href="#star"/></clipPath>
+  </defs>
+  <use href="#star" fill="#ff859b" stroke="#fff9df" stroke-width="15"/>
+  <g clip-path="url(#cut)" stroke="none">
+    <path fill="#ed536d" d="M6 156C49 218 123 218 136 261C151 311 76 386 103 400C81 400 56 370 39 320ZM91 421C165 391 183 315 219 315C253 315 308 406 356 397L378 442L111 451ZM438 119C413 195 312 211 300 237C282 281 361 325 351 412L408 398L400 281L452 197ZM210 12C238 41 240 153 276 174L308 160L284 56Z"/>
+    <path d="M190 99Q199 32 213 35M188 110l-2 8M33 158Q81 175 95 179M342 165Q383 157 405 139M328 342l7 17M112 343l10 -26" stroke="#ffcbd1" stroke-width="8"/>
+    <path d="M62 192Q74 209 95 213M320 358Q330 383 342 386M119 380Q157 344 167 323" stroke="#ea486b" stroke-width="5"/>
+    <g fill="#ffc48b">
+      <circle cx="153" cy="295" r="7"/><circle cx="166" cy="308" r="4"/>
+      <circle cx="178" cy="137" r="6"/><circle cx="254" cy="121" r="5"/>
+      <circle cx="290" cy="315" r="6"/><circle cx="87" cy="201" r="4"/>
+      <circle cx="395" cy="162" r="5"/><circle cx="119" cy="385" r="5"/>
+    </g>
+    <use href="#dot" x="212" y="107"/><use href="#dot" x="233" y="86"/>
+    <use href="#dot" transform="translate(214 67) scale(.7)"/>
+    <use href="#dot" x="71" y="183"/><use href="#dot" x="104" y="194"/>
+    <use href="#dot" transform="translate(52 178) scale(.6)"/>
+    <use href="#dot" x="364" y="192"/><use href="#dot" transform="translate(378 170) scale(.68)"/>
+    <use href="#dot" x="130" y="350"/><use href="#dot" transform="translate(150 355) scale(.7)"/>
+    <use href="#dot" x="302" y="346"/><use href="#dot" transform="translate(319 333) scale(.6)"/>
+  </g>
+  <use href="#star"/>
+  <use href="#tube" stroke="#fff9df" stroke-width="33"/>
+  <use href="#tube" stroke-width="26"/>
+  <use href="#tube" stroke-width="16" stroke="#47c8d1"/>
+  <path d="M319 234L313 109Q312 84 346 75" stroke="#cbfff7" stroke-width="4"/>
+  <g transform="translate(353 66) rotate(-27)">
+    <rect x="-20" y="-14" width="36" height="28" rx="6" fill="#ff7046"/>
+    <path d="M-4 -12v24" stroke="#ffda59" stroke-width="9"/>
+    <rect x="11" y="-19" width="10" height="38" rx="4" fill="#fcb038" stroke-width="4"/>
+  </g>
+  <rect x="306" y="189" width="31" height="18" rx="6" fill="#ffbe3e"/>
+  <rect x="107" y="196" width="214" height="35" rx="16" fill="#207393"/>
+  <circle cx="220" cy="226" r="102" fill="#814158" stroke-width="4"/>
+  <circle cx="220" cy="220" r="101" fill="#ffba38" stroke-width="6"/>
+  <path d="M126 220A94 94 0 0 1 314 220" stroke="#ffe888" stroke-width="8"/>
+  <path d="M132 256A95 95 0 0 0 308 256" stroke="#f98227" stroke-width="8"/>
+  <g transform="translate(220 220)">
+    <use href="#screw"/><use href="#screw" transform="rotate(45)"/>
+    <use href="#screw" transform="rotate(90)"/><use href="#screw" transform="rotate(135)"/>
+    <use href="#screw" transform="rotate(180)"/><use href="#screw" transform="rotate(225)"/>
+    <use href="#screw" transform="rotate(270)"/><use href="#screw" transform="rotate(315)"/>
+  </g>
+  <circle cx="220" cy="220" r="83" fill="#88dbe4" stroke-width="6"/>
+  <circle cx="220" cy="222" r="75" fill="#ff9cab" stroke="none"/>
+  <path d="M155 188Q171 155 206 151M148 207l2 -8" stroke="#fff5df" stroke-width="8"/>
+  <ellipse cx="187" cy="207" rx="10" ry="17" fill="#0c2946" stroke="none"/>
+  <circle cx="189" cy="200" r="4.5" fill="#fff" stroke="none"/>
+  <path d="M236 211q10 -20 27 -3" stroke-width="8"/>
+  <path d="M193 241Q223 248 251 230C254 269 215 292 193 241Z" fill="#0c2946"/>
+  <path d="M208 259Q229 244 244 253Q223 283 208 259" fill="#fa665c" stroke="none"/>
+  <path d="M165 233l4 -6M174 237l5 -7M268 220l4 -6M275 225l5 -8" stroke="#e7415d" stroke-width="4"/>
+</svg>

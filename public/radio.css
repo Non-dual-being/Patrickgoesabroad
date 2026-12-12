@@ -1,0 +1,224 @@
+.rp-board {
+  display: grid;
+  grid-template-columns: minmax(0, .88fr) minmax(0, 1.24fr);
+  gap: clamp(24px, 4vw, 64px);
+  align-items: start;
+}
+.rp-board button:disabled { cursor: default }
+.rp-player {
+  width: 100%;
+  padding: clamp(16px, 2.45vw, 36px);
+  color: var(--ink);
+  background: linear-gradient(150deg, #c0ece4 5%, #81d8d1);
+  border: 2px solid;
+  border-radius: 22px;
+  box-shadow: 0 5px 0 #347e81, 0 7px 0 var(--ink), 0 16px 21px #462e001a;
+  gap: 12px;
+  overflow: hidden;
+}
+.rp-heading, .rp-controls, .rp-progress:not([hidden]), .rp-doodle, .rp-song, .rp-recorder, .rp-or, .rp-empty div, .rp-drop strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rp-heading {
+  width: 100%;
+  font: 400 clamp(1.35rem, 2.25vw, 2rem)/1.1 var(--logo);
+  border-bottom: 2px solid;
+  padding-bottom: 12px;
+}
+.rp-heading strong {
+  margin-left: auto;
+  font: 850 .93rem "DM Sans", sans-serif;
+  letter-spacing: .08em;
+}
+.rp-stamp {
+  font: 900 .8rem "DM Sans", sans-serif;
+  padding: 3px 7px;
+  border-radius: 4px;
+  transform: rotate(-6deg);
+  background: var(--ink);
+  color: var(--paper);
+}
+.rp-art {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  position: relative;
+}
+.rp-art:before {
+  content: "";
+  position: absolute;
+  inset: 20% 0;
+  background: repeating-linear-gradient(to bottom, #09646726 0 3px, transparent 3px 11px);
+  border-radius: 10px;
+}
+.rp-player .object { width: min(81%, 308px); margin: -4% 0 -7% }
+.rp-player .soundwave { gap: 4px; max-width: 100% }
+.rp-player .soundwave i { background-color: var(--ink) }
+.rp-player .soundwave i:nth-child(4n) { background-color: #b63219 }
+.rp-player #track {
+  display: block;
+  font: 900 clamp(1.25rem, 1.8vw, 1.85rem)/1.13 var(--serif);
+  letter-spacing: -.03em;
+  overflow-wrap: anywhere;
+}
+.rp-credit { margin-top: .45rem; color: #164557 }
+.rp-controls { justify-content: center; flex-wrap: wrap; margin-top: .55rem }
+.rp-controls button, .rp-play {
+  display: grid;
+  place-items: center;
+  background: var(--cream);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  box-shadow: 0 3px var(--ink);
+}
+.rp-controls [data-rp-control="toggle"] { background: #ffce44; width: 56px; height: 56px }
+.rp-controls [data-rp-control="stop"] span { width: 13px; height: 13px; border-radius: 2px; background: var(--ink) }
+.rp-controls button:enabled:hover { background: #ffdaa6; transform: translateY(-2px) }
+.rp-controls button:enabled:active, .rp-pads button:active { transform: translateY(3px); box-shadow: none }
+.rp-progress { width: 100%; font-size: .84rem; font-weight: 800; font-variant-numeric: tabular-nums }
+.rp-progress output { flex-shrink: 0 }
+.rp-progress input { margin: 0; padding: 0; min-width: 0; accent-color: var(--ink); cursor: pointer }
+.rp-filters { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1.6rem }
+.rp-filters button { padding: .5rem .85rem; border: 1px solid #c8bda5; border-radius: 30px; font-size: .93rem }
+.rp-filters button[aria-pressed="true"] { background: var(--ink); color: var(--cream); border-color: var(--ink) }
+.rp-filters button:hover { border-color: var(--ink) }
+.rp-results h3 { margin: 0 0 1rem }
+.rp-empty, .rp-family { margin-bottom: .85rem }
+.rp-bring {
+  display: flex;
+  justify-content: center;
+  gap: .55rem;
+  align-items: center;
+  width: 100%;
+  padding: .8rem 1rem;
+  border: 2px dashed #ceb995;
+  border-radius: 12px;
+  font-size: .94rem;
+  margin-bottom: 2rem;
+}
+.rp-bring:hover, .rp-drag .rp-bring { background: #ffe19a; border-color: var(--ink) }
+.rp-empty {
+  border-radius: 12px;
+  padding: .25rem 0;
+}
+.rp-empty .link { margin: .55rem 0 0 2rem; text-align: left; font-size: .95rem }
+.rp-song { padding: .8rem 0; border-bottom: 1px dashed #ceb995 }
+.rp-song [data-act="play"] {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  text-align: left;
+  gap: .8rem;
+  overflow-wrap: anywhere;
+  flex: 1;
+  min-width: 0;
+  font-size: 1.09rem;
+}
+.rp-song small { margin-top: 2px }
+.rp-time { font-size: .88rem; font-variant-numeric: tabular-nums }
+.rp-song .rp-play { background: #ffdc65; width: 40px; height: 40px }
+.rp-pads {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.15rem;
+}
+.rp-pads button {
+  display: flex;
+  flex-direction: column;
+  gap: .3rem;
+  border: 2px solid var(--ink);
+  padding: clamp(.85rem, 1.5vw, 1.5rem);
+  border-radius: 15px;
+  background: #ffd972;
+  box-shadow: 0 4px var(--ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.rp-pads [data-rp-sfx="forest"] { background: #bfe1ad }
+.rp-pads [data-rp-sfx="puff"] { background: #ffb9ab }
+.rp-pads [data-rp-sfx="sea"] { background: #abddea }
+.rp-doodle { justify-content: space-between; width: 100%; margin-bottom: .4rem }
+.rp-doodle > svg { transform: rotate(-7deg); transition: transform .18s ease-out }
+.rp-doodle .rp-play { width: 34px; height: 34px; box-shadow: none }
+.rp-pads b { font-size: clamp(1.05rem, 1.4vw, 1.27rem); letter-spacing: -.025em; line-height: 1.18 }
+.rp-pads small { color: #244055; margin-top: auto }
+.rp-pads button:hover .rp-doodle > svg { transform: rotate(4deg) scale(1.1) }
+.rp-board [data-rp-key]:hover .rp-play, .rp-board [aria-pressed="true"] .rp-play { color: var(--cream); background: var(--ink) }
+.rp-board [aria-pressed="true"] .rp-play svg { display: none }
+.rp-board [aria-pressed="true"] .rp-play:before {
+  content: "";
+  box-sizing: border-box;
+  width: 11px;
+  height: 13px;
+  border-inline: 4px solid;
+}
+.rp-pads [aria-pressed="true"] .rp-play:before { height: 11px; background: currentColor }
+.rp-form select {
+  display: block;
+  margin-top: .28rem;
+  padding: .66rem;
+  border: 1px solid #c8c0af;
+  width: 100%;
+  font-weight: 600;
+  border-radius: 7px;
+  background: white;
+  font-size: 1rem;
+}
+.rp-drop {
+  display: grid;
+  gap: 5px;
+  position: relative;
+  background: #e5f7f3;
+  padding: 1.25rem .7rem;
+  text-align: center;
+  border: 2px dashed #378078;
+  border-radius: 12px;
+}
+.rp-drop input { position: absolute; inset: 0; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+.rp-drop.rp-disabled { opacity: .48 }
+.rp-drop:not(.rp-disabled):hover, .rp-drop.rp-over, .rp-drop:focus-within { border-color: var(--ink); background: #ffdf86 }
+.rp-drop strong { justify-content: center }
+.rp-or { font: 700 1.5rem/1.1 var(--hand); margin: 1rem 0 .45rem; text-align: center }
+.rp-or:before, .rp-or:after { content: ""; height: 1px; background: #cec1a8; flex: 1 }
+.rp-recorder { align-items: flex-end; flex-wrap: wrap }
+.rp-recorder label { flex: 1; margin: 0 }
+.rp-recorder button { min-height: 46px; flex: 1; white-space: nowrap }
+.rp-recorder .rp-recording { color: white; border-color: var(--red); background: var(--red) }
+.rp-form .rp-status { margin-top: 1rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; color: #16665c; font-weight: 800 }
+.rp-form .rp-status.rp-error { color: #a62315 }
+.rp-form audio { width: 100%; margin: .5rem 0 }
+@media (min-width: 831px) and (min-height: 770px) {
+  .rp-player { position: sticky; top: 20px }
+}
+@media (max-width: 830px) {
+  .rp-board { grid-template-columns: minmax(0, 1fr); gap: 2.3rem }
+  .rp-player { display: grid; grid-template-columns: 35% minmax(0, 1fr); align-items: center; gap: .65rem }
+  .rp-heading { grid-column: 1 / -1 }
+  .rp-art { grid-row: span 4; width: 100% }
+  .rp-player .object { width: 100%; margin: 0 }
+  .rp-player .soundwave { margin: auto; height: 25px }
+  .rp-controls { margin: 0; gap: 8px; padding: 4px 0 }
+  .rp-controls button { width: 40px; height: 40px }
+  .rp-controls [data-rp-control="toggle"] { width: 48px; height: 48px }
+}
+@media (max-width: 460px) {
+  .rp-player { grid-template-columns: 29% minmax(0, 1fr) }
+  .rp-player .soundwave { display: none }
+  .rp-art { grid-row: 2 }
+  .rp-controls, .rp-progress { grid-column: 1 / -1 }
+  .rp-filters { gap: .35rem; margin-bottom: 1.35rem }
+  .rp-filters button { font-size: .875rem; padding: .45rem .7rem }
+  .rp-pads { gap: 1rem .75rem }
+  .rp-song { flex-wrap: wrap; gap: 0 }
+  .rp-song [data-act="play"] { flex: 1 1 100% }
+  .rp-song .remove { margin-left: calc(40px + .8rem) }
+  .rp-recorder button { padding-inline: .8rem }
+}
+@media (max-width: 355px) {
+  .rp-pads { grid-template-columns: minmax(0, 1fr) }
+}
