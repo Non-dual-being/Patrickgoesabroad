@@ -1,7 +1,10 @@
 <?php
 declare(strict_types=1);
 
-const BOARD_BEATS=['none','disco','chill','party','hiphop','house','reggae','techno','dnb','reggaeton'];
+const BOARD_BEATS=[
+    'none','disco','chill','party','hiphop','house','reggae','techno','dnb','reggaeton',
+    'billie','barbra','baby','uptown','seven','rockyou','shape','despacito','lights'
+];
 const BOARD_MIX_DEFAULT=['master'=>85,'bass'=>0,'treble'=>0];
 
 function boardState():array {
@@ -20,6 +23,12 @@ function boardState():array {
 
 function boardVolume(mixed $value):bool {
     return is_int($value)&&$value>=0&&$value<=100;
+}
+
+// Ingebouwde geluiden hebben een vaste sleutel en gebruiken geen upload.
+function boardBuiltin(string $source):bool {
+    return preg_match('/^fx:(?:toot|horn|boing|clap|kick|hat|whistle|bubbles|siren)$/D',$source)===1
+        ||preg_match('/^sample:(?:0[1-9]|[1-4][0-9]|50)$/D',$source)===1;
 }
 
 // Lokale tegelopnames worden door de studio zelf als mono PCM16 op 32 kHz gemaakt.
@@ -53,7 +62,7 @@ function readBoard():array {
             if(($_FILES['clips']['error'][$i]??null)!==UPLOAD_ERR_OK||!is_string($path)||!is_uploaded_file($path)||
                 !validBoardWav($path))fail('Controleer de opname van tegel '.($i+1).'. Kies maximaal 30 seconden.');
             $uploads[$source]=$path;
-        }elseif($source!==''&&!preg_match('/^(?:fx:(?:toot|horn|boing|clap|kick|hat|whistle|bubbles|siren)|(?:clip|radio):[a-f0-9]{32})$/D',$source)){
+        }elseif($source!==''&&!boardBuiltin($source)&&!preg_match('/^(?:clip|radio):[a-f0-9]{32}$/D',$source)){
             fail('Kies een geldig geluid voor tegel '.($i+1).'.');
         }
         $pads[]=['name'=>trim($pad->name),'source'=>$source,'loop'=>$pad->loop,'effect'=>$pad->effect,'volume'=>$pad->volume];
@@ -111,7 +120,7 @@ function saveBoard(string $person):int {
             throw new InvalidArgumentException('Kies een mengpaneel uit deze reis.');
         foreach($pads as $i=>$pad){
             $source=$pad['source'];
-            if($source===''||str_starts_with($source,'fx:'))continue;
+            if($source===''||boardBuiltin($source))continue;
             $sounds[$source]??=snapshotClip($source,$trip,$uploads,$created);
             $pads[$i]['source']=$sounds[$source];
         }

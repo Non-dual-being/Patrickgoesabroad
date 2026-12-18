@@ -97,9 +97,24 @@ const check=(src,music)=>{
    deck.padLoop(8,true);
    check(sources.at(-1),music);loops++;
  }
- assert.equal(loops,90);
+ assert.equal(loops,180);
  assert.ok(!await deck.trigger(0,pad('local:long')));
  assert.ok(!active.has(0));
+ deck.stopAll();
+ await deck.beat('barbra',50);
+ const house=sources.at(-1);
+ const frames=Math.round(Hz*8*60/144);
+ await deck.trigger(0,pad('sample:01'),voice(frames));
+ const locked=sources.at(-1);
+ check(locked,house);
+ assert.equal(locked.loopEnd,frames/Hz);
+ assert.ok(Math.abs(locked.loopEnd/locked.playbackRate.value-3.75)<.00001);
+ await deck.beat('billie',50);
+ check(sources.at(-1),sources.at(-2));
+ deck.stopAll();
+ await deck.trigger(0,pad('sample:01','none',false));
+ assert.equal(sources.at(-1).playbackRate.value,1);
+ deck.stopAll();
  const one=pad('local:first','giant',false);
  await deck.trigger(-1,one,voice());
  assert.ok(!await deck.trigger(-1,one));
@@ -114,5 +129,5 @@ const check=(src,music)=>{
  deck.destroy();
  assert.deepEqual(deck.meter(),{peak:0,step:-1});
  assert.deepEqual(errors,[]);
- console.log(loops+' loops en 135 telmetingen gecontroleerd. Ook master, EQ, herstart, preview en gezamenlijk laden OK.');
+ console.log(loops+' loops en 270 telmetingen gecontroleerd. Ook master, EQ, herstart, preview en gezamenlijk laden OK.');
 })().catch(err=>{console.error(err);process.exitCode=1});

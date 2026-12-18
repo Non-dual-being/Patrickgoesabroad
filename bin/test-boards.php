@@ -53,6 +53,8 @@ try{
     boardTest('$_POST["title"]="  ";save();',422);
     boardTest('array_pop($board["pads"]);save();',422);
     boardTest('$board["pads"][8]["source"]="fx:anders";save();',422);
+    foreach(['sample:00','sample:51','sample:1','sample:001','sample:9a','Sample:01','sample:01.wav',"sample:01\n"] as $source)
+        boardTest('$board["pads"][0]["source"]='.var_export($source,true).';save();',422);
     boardTest('$board["pads"][2]["loop"]="true";save();',422);
     boardTest('$board["pads"][7]["effect"]="anders";save();',422);
     boardTest('$board["pads"][3]["source"]="local:3";save();',422);
@@ -147,6 +149,24 @@ try{
             BEGIN SELECT RAISE(ABORT,'testfout'); END");
         try{save();check(false);}catch(PDOException $e){check(str_contains($e->getMessage(),'testfout'));}
         check(boardState()===$versions);
+        PHP);
+    boardTest(<<<'PHP'
+        $files=glob(DATA.'/uploads/*');
+        $clips=query('SELECT count(*) FROM board_clips')->fetchColumn();
+        $existing=boardState();
+        $_POST['parent']='1';
+        foreach(['billie','barbra','baby','uptown','seven','rockyou','shape','despacito','lights'] as $i=>$beat){
+            $board['beat']=$beat;
+            for($j=0;$j<9;$j++)$board['pads'][$j]['source']=sprintf('sample:%02d',1+($i*9+$j)%50);
+            $id=save('b');
+            $versions=boardState();
+            $new=array_shift($versions);
+            check($new['id']===$id && $new['beat']===$beat && $new['pads']===$board['pads']);
+            check($new['parent']===(int)$_POST['parent'] && $versions===$existing);
+            $_POST['parent']=(string)$id;
+            array_unshift($existing,$new);
+        }
+        check(glob(DATA.'/uploads/*')===$files && query('SELECT count(*) FROM board_clips')->fetchColumn()===$clips);
         PHP);
     echo "$n mengpaneeltests geslaagd.\n";
 }finally{

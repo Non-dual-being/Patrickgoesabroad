@@ -3,10 +3,33 @@
 (() => {
   const rate = 32000;
   const tau = 2 * Math.PI;
+  // De titels en bronnen identificeren het voorbeeldtempo. Alle klanken ontstaan
+  // hieronder in de browser, zonder muziekbestanden of verzoeken aan de bron.
+  const refs = window.patrickBeatRefs = {
+    billie: {title:'Billie Jean', artist:'Michael Jackson', bpm:117,
+      url:'https://songbpm.com/%40michael-jackson/billie-jean'},
+    barbra: {title:'Barbra Streisand', artist:'Duck Sauce', bpm:128,
+      url:'https://songbpm.com/%40duck-sauce/barbra-streisand'},
+    baby: {title:'Baby', artist:'Justin Bieber ft. Ludacris', bpm:130,
+      url:'https://songbpm.com/%40justin-bieber/baby-55cfbe76-bc75-4c6c-86b4-3e5182831230'},
+    uptown: {title:'Uptown Funk', artist:'Mark Ronson ft. Bruno Mars', bpm:115,
+      url:'https://songbpm.com/%40mark-ronson/uptown-funk-feat--bruno-mars-gcwID5fFkg'},
+    seven: {title:'Seven Nation Army', artist:'The White Stripes', bpm:124,
+      url:'https://songbpm.com/%40the-white-stripes/seven-nation-army'},
+    rockyou: {title:'We Will Rock You', artist:'Queen', bpm:81,
+      url:'https://songbpm.com/%40queen/we-will-rock-you-b75bd3d0-b04a-4ab3-8798-910605023124'},
+    shape: {title:'Shape of You', artist:'Ed Sheeran', bpm:96,
+      url:'https://songbpm.com/%40ed-sheeran/shape-of-you-5075a9e0-9107-4372-b82a-c8ab0cff73f6'},
+    despacito: {title:'Despacito', artist:'Luis Fonsi ft. Daddy Yankee', bpm:89,
+      url:'https://songbpm.com/%40luis-fonsi/despacito'},
+    lights: {title:'Blinding Lights', artist:'The Weeknd', bpm:171,
+      url:'https://songbpm.com/%40the-weeknd/blinding-lights'}
+  };
   const beats = window.patrickBeats = {
     disco: ['Disco Patrick', 120], chill: ['Hangmat', 90], party: ['Gele route', 128],
     hiphop: ['Hip-hop', 92], house: ['House', 124], reggae: ['Reggae', 82],
-    techno: ['Techno', 140], dnb: ['Drum & bass', 174], reggaeton: ['Reggaeton', 96]
+    techno: ['Techno', 140], dnb: ['Drum & bass', 174], reggaeton: ['Reggaeton', 96],
+    ...Object.fromEntries(Object.entries(refs).map(([id, ref]) => [id, [ref.title, ref.bpm]]))
   };
   const bpm = Object.fromEntries(Object.entries(beats).map(([id, entry]) => [id, entry[1]]));
   const clamp = x => Math.max(0, Math.min(1, x));
@@ -118,6 +141,10 @@
       });
     }
     const hat = cymbal(73), open = cymbal(17);
+    if (Object.hasOwn(refs, style)) {
+      hitBeat(style, beat, {kick,snare,clap,rim,hat,open,instrument,noise});
+      return;
+    }
     for (let bar = 0; bar < 4; bar++) {
       const start = 4*bar, fill = bar === 3;
       function part(sound, positions, gain) {
@@ -215,6 +242,146 @@
     }
   }
 
+  // Eigen viermaats arrangementen. Een noot die vaker terugkomt hoeft de
+  // synthesizer maar één keer te berekenen, ook bij dubbel gespeelde akkoorden.
+  function hitBeat(style, beat, {kick,snare,clap,rim,hat,open,instrument,noise}) {
+    const sounds = new Map();
+    function tone(kind, midi, duration) {
+      const key = [kind,midi,duration].join('/');
+      if (!sounds.has(key)) {
+        const time = duration * beat/rate;
+        const freq = tau * 440 * 2 ** ((midi-69)/12);
+        const sound = instrument(time, t => {
+          const phase = t*freq, end = Math.min(1,(time-t)*85);
+          const base = Math.sin(phase), harmonic = Math.sin(phase*2);
+          switch (kind) {
+            case 'bass': return end * Math.exp(-1.6*t/time) *
+              (base + .32*harmonic + .29*Math.exp(-32*t)*Math.sin(phase*4));
+            case 'drive': return end * Math.exp(-.84*t/time) *
+              Math.tanh(2.2*(base + .47*Math.sin(phase*1.5) + .17*harmonic));
+            case 'brass': return end * Math.min(1,t*46) * Math.exp(-.9*t/time) *
+              (base + .51*harmonic + .32*Math.sin(phase*3.008));
+            case 'strings': return end * Math.min(1,t*21) *
+              (.54*base + .46*Math.sin(phase*1.007) + .24*harmonic);
+            case 'wood': return end * Math.exp(-13*t) *
+              (base + .52*Math.sin(phase*3.94)*Math.exp(-41*t));
+            case 'pluck': return end * Math.exp(-7*t) *
+              (base + Math.exp(-15*t)*(.44*harmonic + .29*Math.sin(phase*3)));
+          }
+        });
+        sounds.set(key,sound);
+      }
+      return sounds.get(key);
+    }
+    const thump = instrument(.39, t => Math.exp(-13*t) * (
+      .68*Math.sin(tau*(84*t+.51*(1-Math.exp(-50*t)))) +
+      .36*Math.sin(tau*113*t) + .36*noise()*Math.exp(-27*t)));
+    for (let bar=0; bar<4; bar++) {
+      const start = bar*4, fill = bar===3;
+      function part(sound, positions, gain) {
+        for (const pos of positions) sound(start+pos,gain);
+      }
+      function line(kind, times, notes, length, gain) {
+        times.forEach((p,i) => tone(kind,notes[i%notes.length],length)(start+p,gain));
+      }
+      function stab(kind, times, notes, length, gain) {
+        for (const pitch of notes) part(tone(kind,pitch,length),times,gain);
+      }
+      if (style === 'billie') {
+        // Strakke achtsten, een droge backbeat en een korte, gedempte bas.
+        part(kick,[0,2]);
+        part(snare,[1,3]);
+        part(hat,[0,1,2,3],.93);
+        part(hat,[.5,1.5,2.5,3.5],.55);
+        const root = [40,40,43,38][bar];
+        line('bass',[0,.5,1.25,1.5,2,2.75,3.5],[root,root+12,root+7,root,root+12,root+7,root+10],.38,.54);
+        if (bar%2) stab('strings',[.5,2.5],[root+15,root+19,root+22],.83,.12);
+      } else if (style === 'barbra') {
+        // Pompende discobeat, open hi-hat tussen de tellen en een stop voor de stem.
+        const count = fill ? 2 : 4;
+        for (let i=0; i<count; i++) {
+          kick(start+i);
+          open(start+i+.5,.89);
+          if (i%2) clap(start+i,1.24);
+          line('bass',[i+.25,i+.5],[36,48],.24,.53);
+        }
+        const accents = fill ? [.25,1.5] : [.25,1.5,2.25,3,3.5];
+        stab('brass',accents,bar%2 ? [62,65,69] : [60,64,67],.30,.16);
+        line('strings',accents,[76,74,72,76,79],.33,.16);
+      } else if (style === 'baby') {
+        // Danspop met een halve tel ruimte rond de piano en brede strijkers.
+        part(kick,[0,1,2,3],.88);
+        part(snare,[1,3],.84);
+        part(clap,[1.018,3.018],1.16);
+        part(hat,[0,.5,1,1.5,2,2.5,3,3.5],.80);
+        if (fill) part(hat,[3.25,3.625,3.75,3.875]);
+        const root = [43,38,40,36][bar], third = bar===2 ? 3 : 4;
+        line('bass',[0,1.5,2.5,3.5],[root,root+7,root,root+12],.65,.43);
+        stab('pluck',[0,.75,1.5,2,2.75,3.5],[root+12,root+12+third,root+19],.52,.17);
+        line('strings',[.5,2.5],[root+24,root+19],1.45,.16);
+      } else if (style === 'uptown') {
+        // Funk met rusten, korte basaccenten en antwoorden van de blazers.
+        part(kick,fill ? [0,.75] : [0,.75,2,2.5]);
+        part(snare,fill ? [1] : [1,3]);
+        part(clap,fill ? [1.035] : [1.035,3.035],.78);
+        for (let i=0; i<(fill ? 6 : 16); i++) hat(start+i/4,[.94,.37,.66,.28][i%4]);
+        line('bass',fill ? [0,.75] : [0,.75,1.5,2.25,2.5,3.75],[38,50,45,38,41,48],.28,.6);
+        stab('brass',fill ? [1.5,2.5,3.75] : [.5,1.75,3.25],[60,65,69],.25,.25);
+        part(rim,[.25,1.25],.57);
+      } else if (style === 'seven') {
+        // Kwartnoten op de vloer, laag gestemde tom en overstuurde kwinten.
+        part(kick,[0,1,2,3]);
+        part(thump,[0,2],.54);
+        if (bar) {part(snare,[1,3]);part(open,[0,1,2,3],.69);}
+        if (fill) part(thump,[2.5,3.5,3.75],.86);
+        const root = [33,36,31,38][bar];
+        line('drive',[0,1.5,2,3.25],[root,root+12,root,root+7],.78,.41);
+      } else if (style === 'rockyou') {
+        // Verschoven lagen bootsen de galm van een tribune na.
+        for (const p of [0,2]) {
+          part(thump,[p,p+.5],1.13);
+          part(kick,[p+.01,p+.51],.77);
+          part(thump,[p+.047,p+.575],.39);
+          part(clap,[p+1,p+1.018,p+1.042],1.22);
+          part(clap,[p+1.15,p+1.27,p+1.41],.34);
+          snare(start+p+1.02,.52);
+        }
+      } else if (style === 'shape') {
+        // Een houten mallet op een 3-3-2-ritme met lichte tikken en vingerknippen.
+        part(kick,[0,2],.83);
+        part(rim,[1,3],.75);
+        part(clap,[1.015,3.015],.65);
+        part(hat,[.25,.75,1.5,2.25,2.75,3.5],.48);
+        const root = [41,38,34,36][bar];
+        line('wood',[0,.75,1.5,2,2.75,3.5],[root+24,root+19,root+24,root+31,root+24,root+19],.59,.48);
+        line('bass',[0,1.5,2.75],[root,root+7,root],.96,.50);
+      } else if (style === 'despacito') {
+        // Dembow met korte tokkels en zacht geritsel van een shaker.
+        part(kick,fill ? [0,1,2] : [0,1,2,3],.86);
+        part(snare,[.75,1.5,2.75,3.5],.65);
+        part(rim,[.75,1.5,2.75,3.5],.85);
+        for (let i=0; i<16; i++) hat(start+i/4,i%2 ? .54 : .32);
+        const root = [38,43,36,41][bar], third = bar<2 ? 3 : 4;
+        line('bass',[0,1.5,2.5],[root,root+7,root+12],1,.49);
+        const triad = [root+19,root+24,root+24+third];
+        triad.forEach((pitch,i)=>part(tone('pluck',pitch,.54),[.47+i*.024,2.47+i*.024],.25));
+        line('pluck',[1.25,1.75,3.25,3.75],triad,.46,.32);
+      } else if (style === 'lights') {
+        // Snelle elektronische drums, octaafbas en licht ontstemde synthlagen.
+        part(kick,[0,2]);
+        part(snare,[1,3],1.15);
+        part(clap,[1.04,3.04],.87);
+        part(hat,[0,1,2,3],.88);
+        part(open,[.5,1.5,2.5,3.5],.44);
+        if (fill) part(thump,[3.25,3.5,3.75],.69);
+        const root = [33,41,38,40][bar], third = bar===1 || fill ? 4 : 3;
+        line('bass',[0,.5,1,1.5,2,2.5,3,3.5],[root,root+12],.46,.54);
+        stab('strings',[0,2],[root+12+third,root+19],1.96,.13);
+        line('brass',[.5,1.25,2.5,3.5],[root+24,root+31,root+24+third,root+19],.46,.18);
+      }
+    }
+  }
+
   // De decoder resamplet ook WebM-opnames zonder duurveld. Bij een stemmetje
   // bepaalt de verhouding tussen decodeer- en afspeelfrequentie de toonhoogte.
   async function decode(file, speed, label) {
@@ -273,8 +440,32 @@
     return pcm;
   }
 
+  function wavFile(pcm,filename) {
+    const parts = [pcm.buffer];
+    const credits = window.patrickSampleCredits;
+    if (typeof credits === 'string' && credits.trim()) {
+      // RIFF LIST/INFO achter de PCM-data. ICMT bevat de bronvermelding van
+      // de hele samplebank. Zijn lengte telt de nulafsluiting, maar niet de vulbyte.
+      const utf8 = new TextEncoder();
+      const room = 16 * 1024 * 1024 - pcm.byteLength - 22;
+      const info = new Uint8Array(22 + Math.min(room, 3 * credits.length));
+      const text = info.subarray(20,info.length - 2);
+      const n = utf8.encodeInto(credits.replace(/\0/g,' '),text).written + 1;
+      const size = 20 + n + n % 2;
+      const header = new DataView(info.buffer);
+      utf8.encodeInto('LIST',info);
+      header.setUint32(4,size - 8,true);
+      utf8.encodeInto('INFOICMT',info.subarray(8));
+      header.setUint32(16,n,true);
+      pcm.setUint32(4,pcm.byteLength + size - 8,true);
+      parts.push(info.subarray(0,size));
+    }
+    return new File(parts, filename, {type:'audio/wav'});
+  }
+
   window.patrickGroove = groove;
   window.patrickWav = wav;
+  window.patrickWavFile = wavFile;
   window.patrickMix = async function (sourceFile, {
     beat = 'none', beatFile, volume = .4, effect = 'none', amount = .65
   } = {}) {
@@ -315,6 +506,6 @@
       pcm.setInt16(44 + 2 * i, Math.round(x * 32767), true);
       if (i && i % 524288 === 0) await new Promise(resolve => setTimeout(resolve, 0));
     }
-    return new File([pcm.buffer], 'patrick-mix.wav', { type: 'audio/wav' });
+    return wavFile(pcm,'patrick-mix.wav');
   };
 })();

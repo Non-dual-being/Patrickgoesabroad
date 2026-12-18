@@ -35,4 +35,5 @@
 **/*.webm
 **/*.mp3
 **/*.wav
+!/public/assets/samples/[0-9][0-9].wav
 **/*.mp4

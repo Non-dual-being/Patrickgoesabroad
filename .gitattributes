@@ -6,3 +6,4 @@
 *.css text eol=lf
 *.ttf binary
 *.png binary
+*.wav binary

@@ -115,7 +115,7 @@ window.patrickRadio = function (env) {
           ${all.length ? `<div class="rp-filters" role="group" aria-label="Filter op genre">${tabs.map(g => `<button type="button" data-rp-filter="${g}" aria-pressed="${g === 'Alles'}">${g}</button>`).join('')}</div>` : ''}
           <div class="rp-results"></div>
         </div>
-      </div></section>`;
+      </div><div class="sc-credit"><span>Platenkoffer · Kevin MacLeod · CC BY 4.0</span>${window.patrickSamples.link}</div></section>`;
     board = document.querySelector('.rp-board');
     let filtered = all;
     function filter(genre) {
@@ -213,8 +213,10 @@ window.patrickRadio = function (env) {
             <label>Beat
               <select name="rpBeat">
                 <option value="none">Zonder beat</option>
-                ${Object.entries(window.patrickBeats).map(([key,[name,bpm]])=>
-                  `<option value="${key}">${esc(name)} · ${bpm} bpm</option>`).join('')}
+                ${['Genres','Hitbeats · eigen ritmes op het tempo van hits'].map((group,i)=>
+                  `<optgroup label="${group}">${Object.entries(window.patrickBeats)
+                    .filter(([k])=>Boolean(window.patrickBeatRefs[k])===Boolean(i))
+                    .map(([key,[name,bpm]])=>`<option value="${key}">${esc(name)} · ${bpm} bpm</option>`).join('')}</optgroup>`).join('')}
                 <option value="custom">Eigen bestand…</option>
               </select>
             </label>

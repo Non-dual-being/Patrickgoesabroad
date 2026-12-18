@@ -105,7 +105,7 @@
         sum = j = 0;
       }
     }
-    return new File([pcm.buffer], 'patrick-live.wav', {type:'audio/wav'});
+    return window.patrickWavFile(pcm,'patrick-live.wav');
   }
 
   window.patrickDeckAudio = function({onPad, onBeat, onTick, onTake, onError}) {
@@ -283,11 +283,18 @@
       } else if (v.loop && music?.start != null) {
         const unit = music.beat / 2;
         const drum = /^fx:(hat|clap|kick)$/.test(v.source) && speed === 1;
-        // De drums zijn gemaakt op 120 bpm. Bij een eigen fragment blijft de
-        // klank gelijk en vullen we het laatste achtste zo nodig aan met stilte.
-        const count = drum ? seconds * 4 : Math.max(1,Math.ceil(v.period / unit - .0001));
+        // De drums zijn gemaakt op 120 bpm. Muziek uit de platenkoffer past
+        // naadloos op hele tellen, bij voorkeur in blokken van vier. Beperk
+        // de snelheidswijziging, zeker als er al een stemeffect actief is.
+        const sample = v.source.startsWith('sample:');
+        let count = drum ? seconds * 4 : Math.max(1,Math.ceil(v.period / unit - .0001));
+        if (sample) {
+          const beats = v.period / music.beat;
+          const match = [4,2,1].map(n=>n*Math.round(beats/n)).find(n=>n>0 && Math.abs(beats/n-1)<=.135);
+          count = 2 * (match || Math.max(1, Math.round(beats)));
+        }
         v.period = count * unit;
-        if (!drum) end = Math.max(seconds,Math.round(hz * v.period * speed) / hz);
+        if (!drum && !sample) end = Math.max(seconds,Math.round(hz * v.period * speed) / hz);
         const grid = count % 2 ? unit : music.beat;
         const steps = Math.max(0,Math.ceil((ctx.currentTime - music.start) / grid));
         at = music.start + steps * grid;

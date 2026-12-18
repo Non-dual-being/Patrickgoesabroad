@@ -9,6 +9,12 @@ header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header('X-Robots-Tag: noindex, nofollow, noarchive');
 header('Permissions-Policy: microphone=(self), geolocation=(), camera=()');
+if(($_GET['do']??'')==='credits'&&in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)){
+    header('Content-Type: text/html; charset=utf-8');
+    header('Referrer-Policy: no-referrer');
+    readfile(__DIR__.'/samples.html');
+    exit;
+}
 session_name('ph_session');
 ini_set('session.gc_maxlifetime','86400');
 ini_set('session.use_strict_mode','1');
@@ -54,6 +60,11 @@ if($action==='journaal'){
     exit;
 }
 if($action==='cover')serve(FAMILY.'/bonnieux.png','image/png');
+if($action==='sample'&&!$post){
+    $id=$_GET['id']??'';
+    if(!is_string($id)||!boardBuiltin('sample:'.$id))fail('Onbekend fragment',404);
+    serve(__DIR__.'/assets/samples/'.$id.'.wav','audio/wav');
+}
 if($action==='media'){
     $id=$_GET['id']??'';
     if(!is_string($id))fail('Ongeldig bestand');
@@ -94,7 +105,8 @@ if($action!==''){
 <?php if($user):?>
 <link rel="stylesheet" href="atlas.css?v=6">
 <link rel="stylesheet" href="radio.css?v=5">
-<link rel="stylesheet" href="deck.css?v=2">
+<link rel="stylesheet" href="deck.css?v=3">
+<link rel="stylesheet" href="samples.css?v=1">
 <link rel="stylesheet" href="deck-trim.css?v=2">
 <?php endif;?>
 <link rel="stylesheet" href="boeken.css?v=5">
@@ -114,11 +126,13 @@ if($action!==''){
 <script src="assets/leaflet.js" defer></script>
 <script src="welkom.js?v=4" defer></script>
 <script src="atlas.js?v=6" defer></script>
-<script src="mixer.js?v=8" defer></script>
-<script src="deck-audio.js?v=2" defer></script>
+<script src="samplebank.js?v=1" defer></script>
+<script src="samples.js?v=1" defer></script>
+<script src="mixer.js?v=9" defer></script>
+<script src="deck-audio.js?v=3" defer></script>
 <script src="deck-clips.js?v=2" defer></script>
-<script src="deck.js?v=2" defer></script>
-<script src="radio.js?v=8" defer></script>
+<script src="deck.js?v=3" defer></script>
+<script src="radio.js?v=9" defer></script>
 <script src="albums.js?v=5" defer></script>
 <script src="photos.js?v=6" defer></script>
 <?php endif;?><script src="<?=$user?'?do=journaal&amp;v=7':'site.js?v=2'?>" defer></script></body></html>
