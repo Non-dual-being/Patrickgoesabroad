@@ -29,6 +29,12 @@ function db(): PDO {
             title TEXT NOT NULL, parent INTEGER REFERENCES boards(id), beat TEXT NOT NULL,
             volume INTEGER NOT NULL, pads TEXT NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS board_mix (
+            board INTEGER PRIMARY KEY REFERENCES boards(id) ON DELETE CASCADE,
+            master INTEGER NOT NULL CHECK(master BETWEEN 0 AND 100),
+            bass INTEGER NOT NULL CHECK(bass BETWEEN -12 AND 12),
+            treble INTEGER NOT NULL CHECK(treble BETWEEN -12 AND 12)
+        );
         CREATE TABLE IF NOT EXISTS board_clips (
             id TEXT PRIMARY KEY, trip TEXT NOT NULL, mime TEXT NOT NULL, sha256 TEXT NOT NULL,
             UNIQUE(trip,sha256)

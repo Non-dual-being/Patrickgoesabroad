@@ -1,0 +1,68 @@
+/* De golfvorm blijft staan tijdens slepen. Alleen de uitsnede beweegt. */
+.dk-trim {
+  margin: 0 0 .65rem;
+  padding: .3rem .6rem .65rem;
+  background: #102f48;
+  color: #fff9eb;
+  border-radius: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.dk-cut-head, .dk-cut-field>div { display: flex; align-items: center }
+.dk-cut-head { gap: .75rem; font-size: .79rem; line-height: 1.2 }
+.dk-cut-head output { margin-right: auto; font-weight: 700 }
+.dk-cut-head button { color: #ffd365; min-height: 33px }
+.dk-cut-head button:disabled { cursor: default }
+.dk-trim-wave {
+  position: relative;
+  background: #061f32;
+  height: 62px;
+  overflow: hidden;
+  border-radius: 7px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.dk-trim-wave:active { cursor: grabbing }
+.dk-trim-wave canvas { display: block; width: 100%; height: 100% }
+.dk-cut-selection {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #ffd365;
+  box-shadow: 0 0 0 100vw #051822b8;
+}
+.dk-cut-selection i {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  cursor: ew-resize;
+  width: 16px;
+  height: 27px;
+  background: #ffd365;
+}
+.dk-cut-selection i:first-child { left: -2px; top: -2px; border-bottom-right-radius: 6px }
+.dk-cut-selection i:last-child { right: -2px; bottom: -2px; border-top-left-radius: 6px }
+.dk-cut-selection i::before { content: ''; width: 5px; height: 12px; border-inline: 1.5px solid #102f48 }
+.dk-cut-times { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem }
+.dk-cut-field span { display: block; margin: .25rem 0 .15rem; color: #b6e4e6; font-size: .76rem; font-weight: 700 }
+.dk-cut-field>div { border-radius: 8px; background: #2a4b64 }
+.dk-cut-field button { font-size: 1.15rem; width: 36px; min-height: 34px; line-height: 1; flex: none }
+.dk-cut-field input {
+  min-width: 0;
+  padding: .25rem 0;
+  margin: 0;
+  background: #062439;
+  color: white;
+  border: 0;
+  border-radius: 0;
+  text-align: center;
+  height: 34px;
+  font-size: 1rem;
+}
+.dk-trim :is(input,button):focus-visible { outline: 2px solid #ffd365; outline-offset: 1px }
+@media (max-width: 405px) {
+  .dk-trim { padding-inline: .45rem }
+  .dk-cut-head, .dk-cut-times { gap: .55rem }
+  .dk-cut-head { font-size: .75rem }
+  .dk-cut-field button { width: 28px }
+}

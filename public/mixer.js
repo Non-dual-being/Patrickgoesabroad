@@ -3,11 +3,17 @@
 (() => {
   const rate = 32000;
   const tau = 2 * Math.PI;
-  const bpm = { disco: 120, chill: 90, party: 128 };
+  const beats = window.patrickBeats = {
+    disco: ['Disco Patrick', 120], chill: ['Hangmat', 90], party: ['Gele route', 128],
+    hiphop: ['Hip-hop', 92], house: ['House', 124], reggae: ['Reggae', 82],
+    techno: ['Techno', 140], dnb: ['Drum & bass', 174], reggaeton: ['Reggaeton', 96]
+  };
+  const bpm = Object.fromEntries(Object.entries(beats).map(([id, entry]) => [id, entry[1]]));
   const clamp = x => Math.max(0, Math.min(1, x));
 
   // Bouw vier maten en herhaal die. De vaste ruisbron maakt elke preview identiek.
   function groove(style) {
+    if (!Object.hasOwn(bpm, style)) throw new Error('Onbekende beat.');
     const beat = rate * 60 / bpm[style];
     const loop = new Float32Array(Math.round(16 * beat));
     const chill = style === 'chill', party = style === 'party';
@@ -28,6 +34,15 @@
         const harmonics = bass ? .36 * Math.sin(2 * phase) : .22 * decay * Math.sin(3 * phase);
         return level * Math.min(1, t * 225) * decay * (Math.sin(phase) + harmonics);
       });
+    }
+    if (!chill && !party && style !== 'disco') {
+      genre(style, loop, beat, noise, note);
+      // Houd ook samenvallende drums en bas binnen het bereik van een audiosample.
+      for (let i = 0; i < loop.length; i++) {
+        const x = loop[i];
+        loop[i] = x / Math.sqrt(1 + x*x);
+      }
+      return loop;
     }
     for (let bar = 0; bar < 4; bar++) {
       const start = bar * 4;
@@ -64,6 +79,140 @@
       }
     }
     return loop;
+  }
+
+  // Eén keer de instrumenten maken en dan op de tel plaatsen. Een klank die over
+  // de laatste maat valt klinkt door aan het begin van de volgende ronde.
+  function genre(style, loop, beat, noise, note) {
+    function instrument(seconds, sample) {
+      const sound = new Float32Array(Math.round(seconds * rate));
+      for (let i = 0; i < sound.length; i++) {
+        sound[i] = Math.min(1, i / 18, (sound.length - i) / 128) * sample(i / rate);
+      }
+      return (pos, volume = 1) => {
+        const start = Math.round(pos * beat);
+        for (let j = 0; j < sound.length; j++) {
+          loop[(start + j) % loop.length] += volume * sound[j];
+        }
+      };
+    }
+    const hard = style === 'techno' || style === 'dnb';
+    const kick = instrument(.39, t => {
+      const phase = tau * ((hard ? 56 : 49) * t + 2.05 * (1 - Math.exp(-65*t)));
+      const x = Math.sin(phase);
+      return Math.exp(-(style === 'techno' ? 8 : 13)*t) *
+        (hard ? .93 * Math.tanh(2.4*x) : x) + .21 * noise() * Math.exp(-285*t);
+    });
+    const snare = instrument(.22, t => .45 * Math.sin(tau * (hard ? 210 : 173)*t) *
+      Math.exp(-32*t) + .61 * noise() * Math.exp(-21*t));
+    const clap = instrument(.24, t => noise() * (t < .033 ? .54*Math.exp(-90*(t%.011)) :
+      .43*Math.exp(-16*(t-.033))));
+    const rim = instrument(.09, t => Math.exp(-51*t) *
+      (.45*Math.sin(tau*510*t) + .23*Math.sin(tau*1320*t) + .35*noise()));
+    function cymbal(decay) {
+      let prev = 0;
+      return instrument(4/decay, t => {
+        const x = noise(), high = x - prev;
+        prev = x;
+        return .18 * high * Math.exp(-decay*t);
+      });
+    }
+    const hat = cymbal(73), open = cymbal(17);
+    for (let bar = 0; bar < 4; bar++) {
+      const start = 4*bar, fill = bar === 3;
+      function part(sound, positions, gain) {
+        for (const pos of positions) sound(start + pos, gain);
+      }
+      function chord(pos, notes, length, gain) {
+        for (const midi of notes) note(start + pos, midi, length, gain);
+      }
+      if (style === 'hiphop') {
+        // Losse zestienden, zware bas en warme septiemakkoorden.
+        part(kick, bar % 2 ? [0, 1.57, 2, 2.79] : [0, .79, 2.06, 2.57]);
+        part(snare, [1.035, 3.035]);
+        part(clap, [1.06, 3.06], .74);
+        if (fill) part(snare, [3.58, 3.8], .42);
+        for (let i = 0; i < 16; i++) hat(start + i/4 + (i%2 ? .045 : 0), [.7,.27,.87,.32][i%4]);
+        const root = [36, 36, 41, 43][bar];
+        note(start, root, 1.46, .62, true);
+        note(start + 2.06, root + 7, .7, .47, true);
+        note(start + 2.8, root, 1.15, .55, true);
+        const keys = [root+19, root+22, root+26, root+27];
+        chord(.06, keys, 1.74, .14);
+        chord(2.58, keys.slice(0,3), .46, .17);
+        note(start + 3.56, keys[fill ? 1 : 3], .52, .18);
+      } else if (style === 'house') {
+        const root = [41, 44, 39, 37][bar], third = bar ? 4 : 3;
+        part(kick, [0,1,2,3]);
+        part(clap, [1,3]);
+        part(snare, [1,3], .55);
+        for (let i = 0; i < 4; i++) {
+          open(start+i+.5, .82);
+          hat(start+i+.78, .54);
+          note(start+i+.46, root+(i===2 ? 7 : 0), .46, .53, true);
+        }
+        for (const pos of [.75,1.5,2.75,3.5]) {
+          chord(pos, [root+12+third,root+19,root+24], .31, .19);
+        }
+        if (fill) part(clap, [3.5,3.75], .55);
+      } else if (style === 'reggae') {
+        // One drop. Op tel drie vallen de basdrum en de tik op de rand samen.
+        const root = [36, 43, 41, 36][bar];
+        kick(start+2);
+        rim(start+2);
+        rim(start+2.375, .27);
+        if (bar%2) rim(start+3.75, .52);
+        for (let i = 0; i < 4; i++) {
+          hat(start+i, .65);
+          hat(start+i+.55, .91);
+          chord(i+.54, [root+16, root+19,root+24], .22, .21);
+        }
+        [0,.82,1.53,2.54,3.23].forEach((pos,i) =>
+          note(start+pos, root+[0,4,7,12,7][i], i ? .54 : .81, .55, true));
+      } else if (style === 'techno') {
+        part(kick, [0,1,2,3]);
+        part(clap, [1,3], .8);
+        for (let i = 0; i < 16; i++) {
+          const pos = start+i/4;
+          if (i%4 === 2) open(pos);
+          else hat(pos, i%2 ? .68 : .42);
+          if (i%4) note(pos, i%4===2 ? 40 : 28, .235, .46, true);
+        }
+        const lead = [64,67,71,76,71,67];
+        [0,.75,1.5,2.25,3,3.5].forEach((p,i) => {
+          const midi = lead[(i+bar)%lead.length];
+          note(start+p, midi, .26, .23);
+          note(start+p+.375, midi, .26, .1);
+        });
+        if (fill) part(snare, [3.25,3.5,3.75], .57);
+      } else if (style === 'dnb') {
+        const root = [33, 36, 38, 41][bar];
+        part(kick, bar%2 ? [0,1.75,2.5] : [0,2.5]);
+        part(snare, [1,3]);
+        part(snare, fill ? [1.75,2,3.5,3.75] : [1.75,2.25], .33);
+        part(open, [.5,2.5], .61);
+        for (let i = 0; i < 16; i++) hat(start+i/4, i%2 ? .4 : .89);
+        // Twee licht ontstemde bassen laten de klank zelf pulseren.
+        for (const [pos, pitch, length] of [[.25,root,1.34],[1.75,root+12,.58],[2.5,root+7,1.41]]) {
+          note(start+pos, pitch, length, .44, true);
+          note(start+pos, pitch+.43, length, .35, true);
+        }
+        chord(.5, [root+24,root+27,root+31], 2.68, .105);
+      } else if (style === 'reggaeton') {
+        const root = [38, 34, 41, 36][bar], third = bar ? 4 : 3;
+        part(kick, [0,1,2,3], .9);
+        part(snare, [.75,1.5,2.75,3.5], .7);
+        part(rim, [.75,1.5,2.75,3.5]);
+        part(hat, [0,.5,1,1.5,2,2.5,3,3.5], .8);
+        part(open, [1.75,3.75], .57);
+        [0,1.5,2,3.5].forEach((p,i) => note(start+p,root+(i%2 ? 7 : 0), i%2 ? .47 : 1.25, .6, true));
+        [.5,.75,1.5,2.5,3.25,3.5].forEach((p,i) => {
+          const pitch = root + 24 + [7,third,0,7,12,third][i];
+          note(start+p, pitch, .41, .24);
+          note(start+p, pitch+12, .18, .07);
+        });
+      }
+    }
   }
 
   // De decoder resamplet ook WebM-opnames zonder duurveld. Bij een stemmetje

@@ -4,9 +4,13 @@ Patrick Holidays is een besloten reisboek. Elke vakantie heeft een eigen kaart, 
 
 ## DJ Patrick
 
-Open **Radio Patrick → Open mengpaneel** in een reis. Tik op de negen tegels of speel met de toetsen 1 t/m 9. Met **Loop** blijft een tegel spelen tot je hem weer aantikt. Kies een beat en speel de onderste drie drumtegels in een loop om op de maat te beginnen. Met **Stop alles** of Escape rond je de opname af en stop je de geluiden.
+Open **Radio Patrick → Open mengpaneel** in een reis. Tik op de negen tegels of speel met de toetsen 1 t/m 9. Elke tik start een los geluid opnieuw. De kleine stopknop zet één tegel stil. Met **Stop alles** of Escape rond je de opname af en stop je alle geluiden.
 
-Met de schuifjes op een tegel kies je het geluid, het effect en het volume. Je kunt ook een bestand op een tegel slepen. Microfoonopnames en uploads voor een tegel gebruiken maximaal de eerste 30 seconden. Een nummer van Radio Patrick kun je in zijn geheel gebruiken.
+Kies **Wijzig** of tik op de schuifjes van een tegel. Neem tot drie minuten op, sleep een bestand op een tegel of kies een opname van Radio Patrick of je laatste mix. Versleep de gele randen op de golfvorm om maximaal 30 seconden uit de opname te halen. Met **Inzoomen** en de tijdvelden kun je de selectie nauwkeurig bijstellen. Gebruik **Luister** en daarna **Op tegel zetten**. Alleen de gekozen uitsnede gaat mee bij het bewaren. Een nummer van Radio Patrick kun je ook in zijn geheel gebruiken.
+
+Zet **Loop** aan en tik op een tegel. Met een beat erbij start de lus op een hele of halve tel. De ingebouwde drums volgen het tempo. Bij andere fragmenten vult het paneel de laatste halve tel zo nodig met stilte. De toonhoogte van stemmen blijft zo behouden. Wissel van beat om alle lopende lussen opnieuw uit te lijnen. Tik nogmaals op de tegel om de lus te stoppen.
+
+Onder **Kanalen** regel je het volume per tegel. Met **Mute** demp je een tegel. Met **Solo** hoor je alleen de gekozen tegels. Beide werken live in de opname. Een bewaard bord onthoudt de volumes, de beat en de instellingen van **Master**, **Bas** en **Hoog**. Mute en Solo zijn tijdelijk. **Reset** zet de hoofdregelaars terug en heft Mute en Solo op.
 
 **Bord bewaren** maakt per reis een nieuwe versie met een eigen naam, maker en verwijzing naar het oorspronkelijke bord. Ook als een radiobijdrage wordt verwijderd, blijft de kopie op een bewaard bord afspeelbaar. Via **Borden** kun je ook met een leeg bord beginnen.
 
@@ -48,6 +52,8 @@ De repository bevat de applicatie en de lokale startbestanden. Het persoonlijke 
 ## Controleren
 
 Voer `php bin/test-boards.php` uit voor de tests van de negen tegels, versiegeschiedenis, reisscheiding en het behoud van geluiden.
+
+Met `node bin/test-deck.cjs` test je de timing van de loops bij alle negen beats, de toonregeling en het opnieuw starten van geluidsfragmenten. Deze test gebruikt een gesimuleerde audioklok en heeft geen extra pakketten nodig.
 
 Voer `php bin/test-audio.php` uit voor de regressietests van de audiobestanden. Een opname heeft een instelbare limiet van één, twee of drie minuten. Kortere fragmenten zijn welkom. De server controleert zelf de lengte. De uploadlimiet is 16 MB per bestand en 48 MB per bijdrage.
 

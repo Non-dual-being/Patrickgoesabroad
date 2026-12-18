@@ -94,7 +94,8 @@ if($action!==''){
 <?php if($user):?>
 <link rel="stylesheet" href="atlas.css?v=6">
 <link rel="stylesheet" href="radio.css?v=5">
-<link rel="stylesheet" href="deck.css?v=1">
+<link rel="stylesheet" href="deck.css?v=2">
+<link rel="stylesheet" href="deck-trim.css?v=2">
 <?php endif;?>
 <link rel="stylesheet" href="boeken.css?v=5">
 <?php if($user):?><link rel="stylesheet" href="photos.css?v=6"><?php endif;?>
@@ -113,11 +114,11 @@ if($action!==''){
 <script src="assets/leaflet.js" defer></script>
 <script src="welkom.js?v=4" defer></script>
 <script src="atlas.js?v=6" defer></script>
-<script src="mixer.js?v=7" defer></script>
-<script src="deck-audio.js?v=1" defer></script>
-<script src="deck-clips.js?v=1" defer></script>
-<script src="deck.js?v=1" defer></script>
-<script src="radio.js?v=7" defer></script>
+<script src="mixer.js?v=8" defer></script>
+<script src="deck-audio.js?v=2" defer></script>
+<script src="deck-clips.js?v=2" defer></script>
+<script src="deck.js?v=2" defer></script>
+<script src="radio.js?v=8" defer></script>
 <script src="albums.js?v=5" defer></script>
 <script src="photos.js?v=6" defer></script>
 <?php endif;?><script src="<?=$user?'?do=journaal&amp;v=7':'site.js?v=2'?>" defer></script></body></html>

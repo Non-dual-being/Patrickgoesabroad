@@ -4,7 +4,10 @@
   const hz = 32000;
   const tau = 2 * Math.PI;
   const level = percent => Math.max(0, Math.min(1, percent / 100));
-  const bpm = {disco:120, chill:90, party:128};
+  // Een lus kan hooguit een achtste noot stilte nodig hebben. Ook bij
+  // de heliumstem (1,65x) moet daarvoor ruimte in dezelfde buffer zijn.
+  const slowest = Math.min(...Object.values(window.patrickBeats).map(b => b[1]));
+  const padding = Math.ceil(hz * 1.65 * 30 / slowest) + 2;
 
   // Originele geluiden, met lengtes op een rooster van 120 bpm.
   function sample(name) {
@@ -107,22 +110,57 @@
 
   window.patrickDeckAudio = function({onPad, onBeat, onTick, onTake, onError}) {
     let ctx, bus, master, take, worklet, destroyed = false;
-    const cache = new Map(), voices = new Map();
+    let bass, treble, analyser;
+    const meterData = new Float32Array(2048);
+    const settings = {master:85,bass:0,treble:0};
+    const cache = new Map(), loading = new Map(), voices = new Map();
     const backing = 'beat';
+
+    function mix(values) {
+      for (const key of Object.keys(settings)) {
+        const n = values[key];
+        if (!Number.isFinite(n)) continue;
+        settings[key] = key === 'master' ? Math.min(100, Math.max(0,n)) : Math.min(12, Math.max(-12,n));
+      }
+      if (!ctx || destroyed) return;
+      const now = ctx.currentTime;
+      bus.gain.setTargetAtTime(.2 * settings.master / 85, now, .012);
+      bass.gain.setTargetAtTime(settings.bass, now, .012);
+      treble.gain.setTargetAtTime(settings.treble, now, .012);
+    }
+
+    function meter() {
+      let peak = 0, step = -1;
+      if (destroyed || ctx?.state !== 'running') return {peak,step};
+      analyser.getFloatTimeDomainData(meterData);
+      for (const sample of meterData) peak = Math.max(peak,Math.abs(sample));
+      const music = voices.get(backing);
+      if (music?.start != null && ctx.currentTime >= music.start) {
+        step = Math.floor((ctx.currentTime - music.start) / music.beat) % 4;
+      }
+      return {peak:Math.min(1,peak),step};
+    }
 
     async function ready() {
       if (!ctx) {
         try { ctx = new AudioContext({sampleRate:hz, latencyHint:'interactive'}); }
         catch { ctx = new AudioContext(); }
         bus = ctx.createGain();
-        bus.gain.value = .2;
+        bus.gain.value = .2 * settings.master / 85;
+        bass = ctx.createBiquadFilter();
+        bass.type = 'lowshelf'; bass.frequency.value = 180; bass.gain.value = settings.bass;
+        treble = ctx.createBiquadFilter();
+        treble.type = 'highshelf'; treble.frequency.value = 3500; treble.gain.value = settings.treble;
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = meterData.length;
         master = ctx.createWaveShaper();
         // Luide pieken van meerdere tegels rond af, met een lineair midden.
         master.curve = Float32Array.from({length:4097}, (_,i) => {
           const x = (i / 2048 - 1)*5;
           return Math.abs(x) < .7 ? x : Math.sign(x)*(.7 + .28*Math.tanh((Math.abs(x)-.7)/.28));
         });
-        bus.connect(master).connect(ctx.destination);
+        bus.connect(bass).connect(treble).connect(master).connect(ctx.destination);
+        master.connect(analyser);
       }
       if (ctx.state !== 'running') await ctx.resume();
     }
@@ -134,6 +172,15 @@
         cache.delete(id); cache.set(id, cached);
         return cached;
       }
+      // Ook bij heel snel achter elkaar tikken hoeft een bestand maar één keer te laden.
+      if (loading.has(id)) return loading.get(id);
+      const job = prepare(id,key,load,reverse);
+      loading.set(id,job);
+      try { return await job; }
+      finally { loading.delete(id); }
+    }
+
+    async function prepare(id,key,load,reverse) {
       const beat = key.startsWith('beat:');
       const data = beat ? window.patrickGroove(key.slice(5)) :
         key.startsWith('fx:') ? sample(key.slice(3)) : await decode(load);
@@ -145,20 +192,21 @@
         power += data[i]**2;
       }
       const gain = Math.min(5, .15 / Math.sqrt(power/data.length), .86 / peak);
-      const sound = ctx.createBuffer(1, data.length, hz);
+      const sound = ctx.createBuffer(1, data.length + (beat ? 0 : padding), hz);
       const mono = sound.getChannelData(0);
       for (let i = 0; i < data.length; i++) {
         mono[i] = data[i]*gain*(beat ? 1 : Math.min(1, i/56, (data.length-1-i)/112));
       }
       // De oudste buffers vervallen eerst. Een spelende bron houdt zijn eigen buffer vast.
-      cache.set(id,sound);
+      const entry = {sound,seconds:data.length/hz};
+      cache.set(id,entry);
       let samples = 0;
-      for (const b of cache.values()) samples += b.length;
+      for (const b of cache.values()) samples += b.sound.length;
       while (samples > hz*300) {
         const first = cache.keys().next().value;
-        samples -= cache.get(first).length; cache.delete(first);
+        samples -= cache.get(first).sound.length; cache.delete(first);
       }
-      return sound;
+      return entry;
     }
 
     function output(v, effect) {
@@ -187,21 +235,70 @@
       out.connect(bus);
     }
 
+    function retire(v) {
+      if (!v.node) return;
+      clearTimeout(v.tail);
+      const node = v.node, out = v.output, at = ctx.currentTime;
+      node.onended = null;
+      out.gain.cancelScheduledValues(at);
+      out.gain.setTargetAtTime(0, at, .002);
+      if (v.start != null) node.stop(at + .012);
+      v.oscillator?.stop(at + .012);
+      setTimeout(() => { out.disconnect(); node.disconnect(); }, 40);
+      v.start = v.node = v.output = v.oscillator = null;
+    }
     function stopPad(i) {
       const v = voices.get(i);
       if (!v) return;
       voices.delete(i);
-      if (v.node) {
-        clearTimeout(v.tail);
-        v.node.onended = null;
-        const at = ctx.currentTime;
-        v.output.gain.cancelScheduledValues(at);
-        v.output.gain.setTargetAtTime(0, at, .002);
-        if (v.start != null) v.node.stop(at + .012);
-        v.oscillator?.stop(at + .012);
-        setTimeout(() => { v.output.disconnect(); v.node.disconnect(); }, 40);
-      }
+      retire(v);
       if (i === backing) onBeat('none'); else onPad(i,false);
+    }
+
+    // Eén afspeelklok voor het hele bord. Web Audio herhaalt de buffer zelf,
+    // ook wanneer het tabblad weinig tijd krijgt van de browser.
+    function launch(i,v) {
+      const music = voices.get(backing);
+      const {sound,seconds} = v.audio;
+      const src = v.node = ctx.createBufferSource();
+      v.output = ctx.createGain();
+      v.output.gain.value = level(v.volume);
+      src.buffer = sound;
+      src.loop = v.loop;
+      output(v,v.effect);
+      const ended = () => { if (v.node === src) stopPad(i); };
+      src.onended = () => {
+        if (v.effect === 'echo') v.tail = setTimeout(ended,680);
+        else ended();
+      };
+
+      let at = ctx.currentTime, end = seconds;
+      const speed = v.effect === 'chipmunk' ? 1.65 : v.effect === 'giant' ? .68 : 1;
+      v.period = seconds / speed;
+      if (i === backing) {
+        // De groove is precies 16 tellen. Gebruik zijn werkelijke samplelengte
+        // om ook bij een gebroken aantal samples per tel gelijk te blijven.
+        v.beat = seconds / 16;
+        at += .02;
+      } else if (v.loop && music?.start != null) {
+        const unit = music.beat / 2;
+        const drum = /^fx:(hat|clap|kick)$/.test(v.source) && speed === 1;
+        // De drums zijn gemaakt op 120 bpm. Bij een eigen fragment blijft de
+        // klank gelijk en vullen we het laatste achtste zo nodig aan met stilte.
+        const count = drum ? seconds * 4 : Math.max(1,Math.ceil(v.period / unit - .0001));
+        v.period = count * unit;
+        if (!drum) end = Math.max(seconds,Math.round(hz * v.period * speed) / hz);
+        const grid = count % 2 ? unit : music.beat;
+        const steps = Math.max(0,Math.ceil((ctx.currentTime - music.start) / grid));
+        at = music.start + steps * grid;
+      }
+      // Compenseer afronding naar hele samples zonder de afwijking bij elke lus te herhalen.
+      src.playbackRate.value = end / v.period;
+      if (v.loop) {
+        src.loopEnd = end;
+        src.start(at);
+      } else src.start(at,0,seconds);
+      v.start = at;
     }
 
     async function play(i, pad, load) {
@@ -213,30 +310,9 @@
       try {
         await ready();
         if (!current()) return false;
-        const audio = await buffer(v.source,load,v.effect === 'reverse');
+        v.audio = await buffer(v.source,load,v.effect === 'reverse');
         if (!current()) return false;
-        const src = v.node = ctx.createBufferSource();
-        v.output = ctx.createGain();
-        v.output.gain.value = level(v.volume);
-        src.buffer = audio;
-        src.loop = v.loop;
-        src.playbackRate.value = v.effect === 'chipmunk' ? 1.65 : v.effect === 'giant' ? .68 : 1;
-        output(v,v.effect);
-        const ended = () => { if (current()) stopPad(i); };
-        src.onended = () => {
-          if (v.effect === 'echo') v.tail = setTimeout(ended,680);
-          else ended();
-        };
-        let at = ctx.currentTime;
-        // De ingebouwde drumloops vallen bij een lopende beat op het volgende achtste.
-        const music = voices.get(backing);
-        if (music?.start != null && drum(v)) {
-          const unit = 30 / bpm[music.key];
-          at = music.start + Math.ceil((at-music.start)/unit)*unit;
-          src.playbackRate.value = bpm[music.key]/120;
-        }
-        src.start(at);
-        v.start = at;
+        launch(i,v);
         return true;
       } catch {
         if (current()) {
@@ -250,9 +326,10 @@
     async function trigger(i,pad,load) {
       const current = voices.get(i);
       if (current) {
-        // Korte klanken kun je drummen. Een tweede tik stopt een loop of lange opname.
+        // Tikken herstart altijd de klank, ook bij een lange opname.
+        // Op de luisterknop of een lopende herhaling werkt de tweede tik als stop.
         stopPad(i);
-        if (i === -1 || current.loop || !current.node || current.node.buffer.duration > 3) return false;
+        if (i === -1 || current.loop) return false;
       }
       return play(i,pad,load);
     }
@@ -262,30 +339,30 @@
       v.volume = volume;
       v.output?.gain.setTargetAtTime(level(volume),ctx.currentTime,.015);
     }
-    function drum(v) {
-      return v.loop && /^fx:(hat|clap|kick)$/.test(v.source)
-        && v.effect !== 'giant' && v.effect !== 'chipmunk';
-    }
-    function syncDrum(i,v) {
-      if (!v.node || !drum(v)) return;
-      stopPad(i);
-      play(i,{source:v.source,effect:v.effect,volume:v.volume,loop:true});
+    function sync(i,v) {
+      if (i === backing || !v.node || !v.loop) return;
+      retire(v);
+      launch(i,v);
     }
     function padLoop(i,loop) {
       const v = voices.get(i);
-      if (!v) return;
+      if (!v || v.loop === loop) return;
       v.loop = loop;
-      if (v.node) v.node.loop = loop;
-      if (loop && voices.has(backing)) syncDrum(i,v);
+      if (!v.node) return;
+      if (loop) return sync(i,v);
+      // Maak de huidige ronde af, zonder de aangevulde stilte mee te tellen.
+      const round = Math.max(0,Math.floor((ctx.currentTime - v.start)/v.period));
+      v.node.loop = false;
+      v.node.stop(v.start + round * v.period + v.audio.seconds / v.node.playbackRate.value);
     }
     const beatVolume = volume => padVolume(backing,volume);
     async function beat(key,volume) {
       if (voices.get(backing)?.key === key) { beatVolume(volume); return true; }
       stopPad(backing);
-      if (!bpm[key]) return false;
+      if (!Object.hasOwn(window.patrickBeats,key)) return false;
       const started = await play(backing,{key,source:'beat:'+key,loop:true,volume});
       if (started && voices.get(backing)?.key === key) {
-        for (const [i,v] of [...voices]) syncDrum(i,v);
+        for (const [i,v] of voices) sync(i,v);
       }
       return started;
     }
@@ -381,6 +458,6 @@
       if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {});
     }
 
-    return {trigger,stopPad,padVolume,padLoop,beat,beatVolume,stopAll,record,finish,destroy};
+    return {trigger,stopPad,padVolume,padLoop,beat,beatVolume,stopAll,record,finish,destroy,mix,meter};
   };
 })();

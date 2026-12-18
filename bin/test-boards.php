@@ -58,6 +58,14 @@ try{
     boardTest('$board["pads"][3]["source"]="local:3";save();',422);
     boardTest('$board["pads"][5]["volume"]=101;save();',422);
     boardTest('$board["beat"]="anders";save();',422);
+    boardTest('$board["mix"]=null;save();',422);
+    boardTest('$board["mix"]=["master"=>85,"bass"=>0];save();',422);
+    foreach(['master'=>[-1,101,'85',false],'bass'=>[-13,13,1.5],'treble'=>[-13,13,'0']] as $key=>$values){
+        foreach($values as $bad){
+            $mix=array_replace(['master'=>85,'bass'=>0,'treble'=>0],[$key=>$bad]);
+            boardTest('$board["mix"]='.var_export($mix,true).';save();',422);
+        }
+    }
     boardTest('$_POST["trip"]="hr";$board["pads"][0]["source"]="radio:".$audio;save();',422);
     boardTest(<<<'PHP'
         $board['pads'][0]['source']='radio:'.$audio;
@@ -110,6 +118,36 @@ try{
         $_POST['id']='3';removeEntry('a');
         PHP,422);
     boardTest('check(validTrip("reis-3") && count(boardState())===4);');
+    // Simuleer een reisboek van vóór de toonregeling in de tijdelijke testdatabase.
+    boardTest(<<<'PHP'
+        check(boardState()[0]['mix']===['master'=>85,'bass'=>0,'treble'=>0]);
+        db()->exec('DROP TABLE board_mix');
+        PHP);
+    boardTest(<<<'PHP'
+        $existing=boardState();
+        check(count($existing)===4 && $existing[0]['mix']===['master'=>85,'bass'=>0,'treble'=>0]);
+        check(!isset($existing[0]['master']) && !isset($existing[0]['bass']) && !isset($existing[0]['treble']));
+        $_POST['parent']='1';
+        foreach(['hiphop','house','reggae','techno','dnb','reggaeton','none'] as $i=>$genre){
+            $board['beat']=$genre;
+            $board['mix']=$i%2?['master'=>100,'bass'=>-12,'treble'=>12]:['master'=>0,'bass'=>12,'treble'=>-12];
+            $id=save('b');
+            $versions=boardState();
+            $new=array_shift($versions);
+            check($new['id']===$id && $new['mix']===$board['mix'] && $new['beat']===$genre);
+            check($new['parent']===(int)$_POST['parent'] && $versions===$existing);
+            $_POST['parent']=(string)$id;
+            array_unshift($existing,$new);
+        }
+        PHP);
+    boardTest(<<<'PHP'
+        $versions=boardState();
+        check($versions[0]['mix']===['master'=>0,'bass'=>12,'treble'=>-12]);
+        db()->exec("CREATE TEMP TRIGGER fail_mix BEFORE INSERT ON board_mix
+            BEGIN SELECT RAISE(ABORT,'testfout'); END");
+        try{save();check(false);}catch(PDOException $e){check(str_contains($e->getMessage(),'testfout'));}
+        check(boardState()===$versions);
+        PHP);
     echo "$n mengpaneeltests geslaagd.\n";
 }finally{
     foreach(glob($tmp.'/uploads/*') as $path)unlink($path);

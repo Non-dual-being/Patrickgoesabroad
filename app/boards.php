@@ -1,9 +1,20 @@
 <?php
 declare(strict_types=1);
 
+const BOARD_BEATS=['none','disco','chill','party','hiphop','house','reggae','techno','dnb','reggaeton'];
+const BOARD_MIX_DEFAULT=['master'=>85,'bass'=>0,'treble'=>0];
+
 function boardState():array {
-    $rows=query('SELECT * FROM boards ORDER BY id DESC')->fetchAll();
-    foreach($rows as &$row)$row['pads']=json_decode($row['pads'],true,5,JSON_THROW_ON_ERROR);
+    // Oudere versies hebben geen menginstellingen en klinken met de neutrale stand als voorheen.
+    $rows=query('SELECT b.*,m.master,m.bass,m.treble FROM boards b
+        LEFT JOIN board_mix m ON m.board=b.id ORDER BY b.id DESC')->fetchAll();
+    foreach($rows as &$row){
+        $row['pads']=json_decode($row['pads'],true,5,JSON_THROW_ON_ERROR);
+        foreach(BOARD_MIX_DEFAULT as $key=>$default){
+            $row['mix'][$key]=$row[$key]??$default;
+            unset($row[$key]);
+        }
+    }
     return $rows;
 }
 
@@ -22,9 +33,14 @@ function validBoardWav(string $path):bool {
 
 function readBoard():array {
     $board=json_decode(field('board',16000),false,6);
-    if(!in_array($board->beat??null,['none','disco','chill','party'],true)||
+    if(!in_array($board->beat??null,BOARD_BEATS,true)||
         !boardVolume($board->volume??null)||!is_array($board->pads??null)||count($board->pads)!==9)
         fail('Kies een beat en controleer de negen tegels.');
+    $mix=property_exists($board,'mix')?$board->mix:(object)BOARD_MIX_DEFAULT;
+    if(!is_object($mix)||!boardVolume($mix->master??null)||
+        !is_int($mix->bass??null)||abs($mix->bass)>12||
+        !is_int($mix->treble??null)||abs($mix->treble)>12)
+        fail('Kies een hoofdvolume van 0 tot 100 en lage en hoge tonen tussen -12 en +12 dB.');
     $pads=[];$uploads=[];
     foreach($board->pads as $i=>$pad){
         if(!is_string($pad->name??null)||mb_strlen($pad->name)>40||preg_match('/[\x00-\x1f\x7f]/',$pad->name)||
@@ -44,7 +60,7 @@ function readBoard():array {
     }
     $files=$_FILES['clips']['tmp_name']??[];
     if(!is_array($files)||count($files)!==count($uploads))fail('Controleer de bestanden bij de tegels.');
-    return [$board->beat,$board->volume,$pads,$uploads];
+    return [$board->beat,$board->volume,$pads,$uploads,$mix];
 }
 
 // Radio-opnames krijgen bij de eerste koppeling een eigen exemplaar. Het origineel
@@ -84,7 +100,7 @@ function saveBoard(string $person):int {
     if(!isset(PEOPLE[$person]))fail('Log eerst in.',401);
     $trip=field('trip');$title=field('title',80);$parent=field('parent');
     if($title===''||preg_match('/[\x00-\x1f\x7f]/',$title))fail('Geef je mengpaneel een naam.');
-    [$beat,$volume,$pads,$uploads]=readBoard();
+    [$beat,$volume,$pads,$uploads,$mix]=readBoard();
     $created=[];$sounds=[];
     $db=db();
     $db->exec('BEGIN IMMEDIATE');
@@ -103,6 +119,8 @@ function saveBoard(string $person):int {
         query('INSERT INTO boards(trip,person,title,parent,beat,volume,pads) VALUES(?,?,?,?,?,?,?)',
             [$trip,$person,$title,$parent===''?null:(int)$parent,$beat,$volume,json_encode($pads,JSON_THROW_ON_ERROR)]);
         $id=(int)$db->lastInsertId();
+        query('INSERT INTO board_mix(board,master,bass,treble) VALUES(?,?,?,?)',
+            [$id,$mix->master,$mix->bass,$mix->treble]);
         $db->exec('COMMIT');
         return $id;
     }catch(Throwable $e){

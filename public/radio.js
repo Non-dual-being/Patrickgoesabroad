@@ -213,9 +213,8 @@ window.patrickRadio = function (env) {
             <label>Beat
               <select name="rpBeat">
                 <option value="none">Zonder beat</option>
-                <option value="disco">Disco · 120 bpm</option>
-                <option value="chill">Chill · 90 bpm</option>
-                <option value="party">Feest · 128 bpm</option>
+                ${Object.entries(window.patrickBeats).map(([key,[name,bpm]])=>
+                  `<option value="${key}">${esc(name)} · ${bpm} bpm</option>`).join('')}
                 <option value="custom">Eigen bestand…</option>
               </select>
             </label>
