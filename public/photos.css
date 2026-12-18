@@ -1,0 +1,151 @@
+/* De acties horen bij de afdruk. De balk onderaan is voor de hele selectie. */
+.pf-tools,.pf-options,.pf-filters,.pf-actions,.pf-tray,.pf-dock,.pf-summary,.pf-tabs,.pf-save,.pf-places,.pf-player{
+  display:flex;align-items:center;gap:.65rem
+}
+.pf-tools{justify-content:space-between;flex-wrap:wrap;gap:1.15rem;margin:1.25rem 0 2rem}
+.pf-filters,.pf-options,.pf-save{flex-wrap:wrap}
+.pf-filters{gap:.4rem}
+.pf-filters button,.pf-places button{
+  display:inline-flex;align-items:center;gap:.37em;font-size:.875rem;min-height:39px;padding:.45rem .84rem;
+  background:#fffdf6;border:1px solid #d5c6a9;border-radius:30px
+}
+.pf-filters b{font-size:.77rem;opacity:.82}
+.pf-filters button[aria-pressed=true],.pf-options .btn[aria-pressed=true],.pf-tabs button[aria-pressed=true]{
+  color:white;background:var(--ink);border-color:var(--ink)
+}
+.pf-options{gap:1.35rem}
+.pf-options .link{font-size:.93rem;gap:.32rem}
+.pf-options [data-act=mix] svg+svg{margin-left:-.7rem}
+.pf-options .btn{font-size:.95rem;padding:.68em 1.15em}
+.pf-blank{display:grid;place-content:center;justify-items:center;gap:6px;border:6px solid #fffdf6;background:var(--soft);box-shadow:var(--shadow);font:700 1.45rem/.95 var(--hand);text-align:center}
+.pf-empty{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1rem;text-align:center;padding:1.7rem .8rem;background:#fffdf6;border:1px dashed #cbb997;border-radius:14px}
+#photo-grid .album{align-items:stretch}
+.pf-card{display:flex;flex-direction:column;align-self:stretch;min-width:0;padding:4.3% 4.3% 2%;
+  transition:transform .23s,box-shadow .25s,outline-color .24s;outline:2px solid transparent;outline-offset:3px}
+.pf-card:hover{transform:rotate(0) translateY(-4px)}
+.pf-card .pf-open{position:relative;display:flex;flex-direction:column;align-items:center;flex:1;width:100%;min-width:0}
+.pf-card .pf-open img{pointer-events:none}
+.pf-card .pf-open span{width:100%;padding:.46em .1em .51em}
+.pf-actions{border-top:1px dashed #d9cfba;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding-top:5px}
+.pf-actions button,.pf-view-place,.pf-new,.pf-remove,.pf-tray button,.pf-target{
+  display:flex;align-items:center;justify-content:center;gap:.32rem;min-height:42px;border-radius:10px
+}
+.pf-actions button{font-size:.82rem;position:relative;flex-direction:column;gap:3px;min-height:50px}
+.pf-actions button span{padding:0;font:inherit;line-height:1.15}
+.pf-actions .has-value{color:#095e5c;background:#dff5e9}
+.pf-actions .pf-audio.has-value{background:#ffedab;color:#6b4000}
+.pf-actions .has-value:after{content:'';position:absolute;top:6px;left:calc(50% + 10px);width:6px;height:6px;background:currentColor;border-radius:50%}
+.pf-actions button:focus-visible,.pf-places button:focus-visible{background:var(--ink);color:white}
+.pf-open .pf-check{position:absolute;top:8px;left:8px;display:none;place-items:center;background:var(--cream);
+  width:32px;height:32px;box-shadow:0 2px 6px #0004;border-radius:50%;border:2px solid var(--ink);color:transparent}
+.pf-selecting .pf-actions{display:none}
+.pf-selecting .pf-check{display:grid}
+.pf-selecting .pf-picked{outline-color:#0a6767;box-shadow:0 5px 0 #0a6767;transform:rotate(0)}
+.pf-selecting .pf-picked .pf-check{background:#ffd34c;color:var(--ink);animation:pf-stamp .24s ease-out}
+@keyframes pf-stamp{from{transform:scale(1.38) rotate(-17deg)}to{transform:scale(1)}}
+.pf-selecting{padding-bottom:5rem}
+.pf-tray,.pf-dock{position:fixed;left:50%;transform:translateX(-50%);bottom:max(15px,env(safe-area-inset-bottom));z-index:1001;
+  background:var(--ink);color:var(--cream);border-radius:20px;padding:10px 14px;box-shadow:0 9px 36px #071d314f;
+  max-width:96vw;width:max-content;animation:arrive .23s ease}
+.pf-tray[hidden]{display:none}
+.pf-tray>div{padding-inline:.6rem;line-height:1.22}
+.pf-tray .pf-all{font-size:.84rem;text-decoration:underline;text-underline-offset:3px;color:#ffdd75;min-height:24px}
+.pf-tray button:not(.pf-all),.pf-dock button{padding:.52rem .88rem;min-height:45px;background:#22435f}
+.pf-tray button:disabled,.pf-target:disabled,.pf-save button:disabled{cursor:default}
+.pf-tray button.pf-exit{min-width:38px;padding:.4rem;border-radius:50%;background:transparent}
+.pf-dock{justify-content:center;flex-wrap:wrap;max-height:46vh;overflow:auto}
+.pf-dock button{max-width:100%;border-radius:9px;overflow-wrap:anywhere;border:1px dashed #b6dadd}
+.pf-dock button.over{background:#ffdc66;color:var(--ink);transform:scale(1.05)}
+.toast{pointer-events:none}
+.toast button{pointer-events:auto}
+.toast:not([hidden]):has([data-pf=undo]){display:flex;align-items:center;gap:1rem;padding:9px 12px 9px 20px;overflow-wrap:anywhere}
+body:has(.pf-selecting,.pf-dock) .toast{bottom:105px}
+.toast [data-pf=undo]{color:var(--ink);background:#ffdb62;min-height:39px;padding:0 1rem;border-radius:100px}
+/* Keuzebladeren en het kleine fotostapeltje bovenaan. */
+.pf-sheet{width:min(560px,95vw);padding:clamp(1rem,3vw,2rem);scrollbar-width:thin}
+.pf-sheet.pf-busy button:not(.x){pointer-events:none;opacity:.65}
+.pf-sheet h2{font-size:clamp(1.8rem,3vw,2.4rem);margin-bottom:1rem}
+.pf-summary{padding:0 34px 1.1rem 3px;gap:1rem;min-width:0}
+.pf-summary>div:last-child{min-width:0}
+.pf-pile{flex:none;width:62px;height:62px;position:relative}
+.pf-pile img{width:100%;height:100%;position:absolute;object-fit:cover;border:4px solid white;box-shadow:0 2px 6px #21150538;transform:rotate(7deg)}
+.pf-pile img:nth-last-child(2){transform:rotate(12deg) translateX(5px)}
+.pf-pile img:last-child{transform:rotate(-5deg)}
+.pf-summary small{display:block;color:#a52d14;letter-spacing:.08em;text-transform:uppercase;font-weight:800;font-size:.76rem;overflow-wrap:anywhere}
+.pf-summary b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font:700 1.45rem/1.03 var(--hand)}
+.pf-tabs{padding:4px;background:#f0e9d8;border-radius:30px;gap:0}
+.pf-tabs button{flex:1;border-radius:30px;padding:.56em .3em;font-size:.95rem;min-height:42px}
+.pf-sheet .pf-hint{margin:.85rem 0;color:#41536a;font-size:.925rem;line-height:1.42}
+.pf-targets{max-height:clamp(180px,36dvh,385px);overflow:auto;scrollbar-width:thin;border-top:1px dashed #cbbd9f;padding:0 4px}
+.pf-target{width:100%;min-height:60px;justify-content:flex-start;gap:.85rem;padding:.5rem .3rem;text-align:left;border-bottom:1px dashed #cbbd9f;border-radius:0}
+.pf-target:focus-visible{outline-offset:-3px}
+.pf-target img,.pf-target>svg:first-child{width:48px;height:44px;object-fit:cover;border-radius:5px;flex-shrink:0}
+.pf-target>svg:first-child{background:var(--soft);padding:11px}
+.pf-target span{flex:1;min-width:0;line-height:1.2;overflow-wrap:anywhere}
+.pf-target small{display:block;font-weight:500;margin-top:3px}
+.pf-new{color:#095e5c;padding:.5rem 0;width:100%;background:#e2f5ee;margin-top:.7rem;min-height:46px}
+.pf-foot{display:flex;flex-direction:column;align-items:center;margin-top:.7rem;text-align:center}
+.pf-foot small{color:#41536a}
+.pf-remove{color:#aa3016;padding:.25rem .65rem}
+.pf-sheet [role=alert]:empty{display:none}
+.pf-sound h3{margin:1rem 0 .4rem}
+.pf-sound .am-choice audio{width:100%}
+.pf-location{width:min(615px,96vw)}
+.pf-location .pf-map{height:clamp(185px,28dvh,315px);min-height:0;border:1px solid #bcbfb7;border-radius:11px;box-shadow:none;margin:.75rem 0 .34rem}
+.pf-location label{display:block;margin:.7rem 0 .18rem;font-size:.93rem;font-weight:800}
+.pf-places{margin:.58rem 0;gap:6px;flex-wrap:wrap}
+.pf-places button{font-size:.8rem;min-height:32px;padding:.3rem .6rem;max-width:100%;text-align:left;overflow-wrap:anywhere}
+#pf-coords{font-size:.8rem;color:#41536a}
+.pf-save{margin:1rem 0 .6rem;gap:1.3rem}
+.pf-player{margin:0 auto .6rem;justify-content:center;max-width:85vw;flex-wrap:wrap}
+.pf-player audio{height:38px;max-width:100%}
+.pf-player b{font-size:.9rem;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-view-place{margin:0 auto .35rem;max-width:84vw;font-size:.91rem;overflow-wrap:anywhere;color:#ffdd75}
+.viewer>.pf-actions{margin:0 auto .8rem;width:min(90vw,390px);border:0;gap:7px}
+.viewer>.pf-actions button{flex-direction:row;background:#22405c;min-height:42px;font-size:.9rem}
+.viewer>.pf-actions .has-value:after{display:none}
+.viewer:has(.pf-actions)>img{max-height:66dvh}
+.viewer:has(.pf-player,.am-toggle,.pf-view-place)>img{max-height:52dvh}
+@media(hover:hover){
+  .pf-open[draggable=true]{cursor:grab}
+  .pf-actions button:hover,.pf-tray button:not(.pf-all):enabled:hover,.pf-remove:hover,.pf-new:hover{background:#ffdc66;color:var(--ink)}
+  .pf-target:enabled:hover,.pf-places button:hover,.pf-filters button[aria-pressed=false]:hover{background:#ffefba}
+  .pf-target:enabled:hover img{transform:rotate(-5deg)}
+}
+@media(max-width:850px){
+  .pf-options{gap:1.05rem}
+  .pf-tools{margin:0 0 1.5rem;gap:.85rem}
+}
+@media(max-width:590px){
+  .pf-tools,.pf-options{width:100%}
+  .pf-options{gap:.55rem;justify-content:space-between}
+  .pf-filters{gap:.35rem}
+  .pf-filters button{font-size:.8rem;padding:.3rem .65rem}
+  .pf-options .link,.pf-options .btn{font-size:.8rem}
+  .pf-options .btn{padding:.45rem .62rem}
+  .pf-options .link svg{display:none}
+  .pf-actions button{font-size:.72rem;min-height:45px;gap:.27rem}
+  .pf-actions button svg{width:16px}
+  .pf-actions .has-value:after{left:calc(50% + 8px);top:4px}
+  .pf-actions{gap:0;margin-inline:-3px}
+  .pf-card .pf-open span{font-size:1.23rem}
+  .pf-tray{width:96vw;gap:.35rem;padding:8px;justify-content:space-around;font-size:.81rem}
+  .pf-tray>div{padding-inline:.18rem}
+  .pf-tray button:not(.pf-all,.pf-exit){flex-direction:column;padding:.38rem .55rem;gap:.1rem}
+  .pf-tray button.pf-exit{padding:0;min-width:28px}
+  .pf-targets{max-height:34dvh}
+  .pf-target{font-size:.91rem}
+  .pf-tabs button{font-size:.84rem}
+  .pf-pile{width:51px;height:51px}
+  .viewer>.pf-actions button{font-size:.82rem}
+  .viewer:has(.pf-player,.am-toggle,.pf-view-place)>img{max-height:45dvh}
+  .pf-sheet{max-height:94dvh;padding:1.1rem}
+}
+@media(max-width:360px){
+  .pf-card .pf-actions button{font-size:.66rem}
+  .pf-tray{font-size:.75rem;gap:3px;padding:7px}
+  .pf-tray button:not(.pf-all,.pf-exit){padding:.36rem .39rem}
+  .pf-options{gap:.34rem}
+  .pf-options .btn svg{display:none}
+  .pf-tabs button{font-size:.8rem}
+}

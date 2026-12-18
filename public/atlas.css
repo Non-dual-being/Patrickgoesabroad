@@ -214,6 +214,18 @@
   -webkit-box-orient:vertical;
   overflow:hidden;
 }
+.atlas-track{
+  display:flex;
+  align-items:center;
+  gap:.35rem;
+  color:#106560;
+  font-size:.86rem;
+  font-weight:750;
+  line-height:1.35;
+  margin:.45rem 0 .2rem;
+}
+.atlas-track svg{flex-shrink:0}
+.atlas-track span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .atlas-actions{
   display:flex;
   flex-wrap:wrap;

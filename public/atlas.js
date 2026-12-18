@@ -131,8 +131,9 @@
     }
     const storyReplies = r => replies.get(r.trip + '/' + r.id) || '';
     const photoIndex = new Map();
+    const sounds = new Map();
     const albumIndex = new Map(albums.map(r => [r.trip + '/' + r.id, r]));
-    for (const p of pics) photoIndex.set(p.id, {...p, xy:point(p)});
+    for (const p of pics) photoIndex.set(String(p.id), {...p, xy:point(p)});
     for (const r of originals) {
       const p = basePoints.find(x => x.trip === r.trip && String(x.key) === String(r.id));
       const pages = p?.id === 'forest' ? scenes.flatMap(s => [s.title, s.body]) : [];
@@ -142,9 +143,10 @@
     }
     for (const r of state.rows) {
       if (r.kind === 'reply') continue;
+      if (r.kind === 'audio') sounds.set(r.trip + '/' + r.id, r.title);
       const images = r.files.filter(f => f.mime.startsWith('image/'));
       for (const [i,f] of images.entries()) {
-        photoIndex.set(f.id, {
+        photoIndex.set(String(f.id), {
           trip:r.trip, id:f.id, person:r.person, place:r.place, xy:point(r), source:r.id,
           caption:f.caption || r.title, part:images.length > 1 ? (i + 1) + '/' + images.length : ''
         });
@@ -163,8 +165,8 @@
       add({...r, kind:'album', key:r.id, focus:r.id, xy:point(r), image:photos[0]?.id,
         extra:photos.map(p => p.caption).join(' '), part:photos.length + (photos.length === 1 ? ' foto' : ' foto’s')});
       for (const p of photos) {
-        const photo = photoIndex.get(p.id);
-        if (photo) photo.album = r.title;
+        const photo = photoIndex.get(String(p.id));
+        if (photo && photo.trip === r.trip) (photo.bookTitles ??= []).push(r.title);
       }
     }
     for (const t of trips) {
@@ -173,8 +175,16 @@
         place:t.label, body:t.entry?.body, person:t.entry?.person, xy:point(t), image:t.entry?.files[0]?.id});
     }
     for (const p of photoIndex.values()) {
-      add({...p, kind:'photo', key:p.id, focus:p.source || p.id, title:p.caption,
-        extra:p.album, image:p.id});
+      const edits = state.photos?.[p.id];
+      // Een lege locatie wist ook de oude pin die de foto bij het uploaden meekreeg.
+      if (edits?.location !== undefined) {
+        p.xy = point(edits.location);
+        p.place = edits.location?.place || '';
+      }
+      const sound = edits?.track ? sounds.get(p.trip + '/' + edits.track) : '';
+      const album = p.bookTitles?.join(' · ');
+      add({...p, kind:'photo', key:p.id, focus:p.source || p.id, title:p.caption, album, sound,
+        extra:[album, sound].join(' '), image:p.id});
     }
     return list;
   }
@@ -284,6 +294,9 @@
     function openButton(r) {
       return `<button type="button" class="link" data-atlas-open="${r.i}" aria-label="${r.link} · ${esc(r.title)}">${r.link}${icon('last',14)}</button>`;
     }
+    function soundLabel(r) {
+      return r.sound ? `<span class="atlas-track">${icon('music',16)}<span>${esc(r.sound)}</span></span>` : '';
+    }
     function result(r) {
       const meta = [kinds[r.kind][0], firstName(r), r.part].filter(Boolean).join(' · ');
       const where = [showAll && r.kind !== 'trip' && r.project, r.place || r.album].filter(Boolean).join(' · ');
@@ -296,6 +309,7 @@
           ${r.xy ? icon('pin',19) : ''}
         </button>
         ${where ? `<p>${esc(where)}</p>` : ''}
+        ${soundLabel(r)}
         <div class="atlas-actions">${openButton(r)}
           ${r.xy ? `<button type="button" data-atlas-focus="${r.i}">Zoom in</button>` : '<small>Zonder pin</small>'}
         </div>
@@ -328,7 +342,7 @@
         const content = document.createElement('div');
         content.className = 'atlas-popup';
         content.innerHTML = places.map(x => `<div data-popup-id="${x.i}"><strong>${esc(x.title)}</strong>
-          ${x.place ? `<p>${esc(x.place)}</p>` : ''}${openButton(x)}</div>`).join('');
+          ${x.place ? `<p>${esc(x.place)}</p>` : ''}${soundLabel(x)}${openButton(x)}</div>`).join('');
         content.addEventListener('click', openResult);
         return content;
       },{maxWidth:Math.min(240,Math.max(145,mapEl.clientWidth - 80)),autoPanPadding:[15,15]});
@@ -341,7 +355,11 @@
       map.setView(r.xy, zoom(r), {animate:false});
       marker.openPopup();
       const row = mapEl.querySelector(`[data-popup-id="${r.i}"]`);
-      if (row) row.parentElement.scrollTop = row.offsetTop;
+      if (row) {
+        const box = row.parentElement;
+        box.prepend(row);
+        box.scrollTop = 0;
+      }
       if (mapEl.getBoundingClientRect().top < 0) {
         const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         mapEl.scrollIntoView({block:'center',behavior:reduce?'auto':'smooth'});
@@ -423,7 +441,10 @@
     });
     search();
     if (pendingFocus != null) {
-      focus(matches.find(r => r.xy && String(r.focus) === String(pendingFocus)));
+      const key = String(pendingFocus);
+      focus(matches.find(r => r.xy && (key.startsWith('photo:')
+        ? r.kind === 'photo' && 'photo:' + r.key === key
+        : String(r.focus) === key)));
     }
     return map;
   };

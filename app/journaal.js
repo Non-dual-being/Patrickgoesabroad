@@ -32,18 +32,43 @@ const photos=()=>projectPhotos(trip.id);
 const stories=()=>originals.filter(o=>o.trip===trip.id).concat(entries().filter(r=>r.kind==='story'||r.kind==='idea'));
 const soundboard=window.patrickRadio({a,icon,esc,media,section,item,first,own,entries,notify,effect,stopAudio,compose,getState:()=>state,getTrip:()=>trip});
 let selectedAlbum='', pendingFocus;
-const allAlbums=()=>[...state.rows.filter(r=>r.kind==='album'),...bookAlbums].map(r=>{
-  const pool=projectPhotos(r.trip);
-  const ownPics=pool.filter(p=>p.entry?.id===r.id || p.entry?.kind==='photo'&&p.entry.album===String(r.id));
-  const refs=(r.refs||[]).map(id=>pool.find(p=>String(p.id)===String(id))).filter(Boolean);
-  return {...r,photos:[...refs,...ownPics]};
-});
+let cachedState,albumCache;
+function allAlbums(){
+  if(cachedState===state)return albumCache;
+  const pools=new Map();
+  albumCache=[...state.rows.filter(r=>r.kind==='album'),...bookAlbums].map(r=>{
+    if(!pools.has(r.trip))pools.set(r.trip,new Map(projectPhotos(r.trip).map(p=>[String(p.id),p])));
+    const pool=pools.get(r.trip),key=String(r.id);
+    const ordered=new Set((r.refs||[]).map(String));
+    for(const [id,p] of pool){
+      const membership=state.photos?.[id]?.albums;
+      if(membership!=null){
+        if(membership.includes(key))ordered.add(id);else ordered.delete(id);
+      }else if(p.entry?.id===r.id || (p.entry?.kind==='photo'&&p.entry.album===key))ordered.add(id);
+    }
+    return {...r,photos:Array.from(ordered,id=>pool.get(id)).filter(Boolean)};
+  });
+  cachedState=state;
+  return albumCache;
+}
 const albums=()=>allAlbums().filter(r=>r.trip===trip.id);
 const findAlbum=id=>albums().find(r=>String(r.id)===String(id));
-const albumPhotos=()=>findAlbum(selectedAlbum)?.photos||photos();
+const albumPhotos=()=>here==='photos'?photoTools.visible():photos();
 const albumMusic=window.patrickAlbums({a,icon,esc,first,item,media,modal,compose,entries,project:()=>trip,
   user:()=>state.person,selected:()=>findAlbum(selectedAlbum),books:albums});
-function notify(text){const t=$('.toast');t.hidden=false;t.textContent=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,3200)}
+const photoTools=window.patrickPhotos({a,esc,icon,pic,first,media,api,notify,modal,close,dialog,compose,makeMap,
+  pin:s=>pin(s),stopAudio,entries,photos,albums,selected:()=>findAlbum(selectedAlbum),project:()=>trip,
+  state:()=>state,apply:next=>{state=next;close();render(false)},light,here:()=>here,
+  locate:id=>{pendingFocus='photo:'+id;go('map')}});
+function notify(text,undo){
+  const t=$('.toast');t.hidden=false;t.textContent=text;clearTimeout(toastTimer);
+  if(undo){
+    const b=document.createElement('button');b.type='button';b.dataset.pf='undo';b.textContent='Herstel';
+    b.onclick=async()=>{b.disabled=true;try{await undo()}catch(err){notify(err.message)}};
+    t.append(b);
+  }
+  toastTimer=setTimeout(()=>t.hidden=true,undo?9500:3200);
+}
 function labels(){
   trips=[...baseTrips,...state.rows.filter(r=>r.kind==='trip').map(r=>({id:r.trip,name:r.title,label:r.place||'Onze reis',image:r.files[0]?media(r.files[0].id):null,lat:r.lat,lng:r.lng,entry:r}))];
   const [id,pg,book]=location.hash.slice(1).split('/');
@@ -58,6 +83,7 @@ function go(pg,id=trip.id,book=''){
 }
 function render(toTop=true){
   if(map){map.remove();map=null}stopAudio();albumMusic.stop(true);labels();
+  photoTools.reset(toTop);
   document.title=trip.name+' · Patrick Holidays';
   $('#top').innerHTML=`<div class="bar">${nav('home','<img src="assets/patrick.svg" alt="">Patrick Holidays','logo')}
   <nav>${a('trips','Reizen '+icon('down',15),here==='home'?'active':'')}${[cards[0],cards[2],cards[1],cards[3]].map(([key,title])=>nav(key,title,key===here?'active':'')).join('')}</nav>
@@ -99,6 +125,7 @@ function storyFeed(){
    return list.length?`<div class="stories">${list.map(r=>`<button class="story" data-act="story" data-v="${r.id}">${(r.cover||r.scenes?.length||r.files?.length||findAlbum(r.album)?.photos.length)?pic(r.cover||r.scenes?.[0]?.pic||r.files?.[0]?.id||findAlbum(r.album).photos[0].id,r.title):item('journal')}<div>${tag((r.place||trip.name)+' · '+state.people[r.person].split(' ')[0])}<h3>${esc(r.title)}</h3><p>${esc((r.lead||r.body).slice(0,155))}</p><span class="link">${r.id==='geel'?'Volg de gele route':'Lees verder'}</span></div></button>`).join('')}</div>`:`<div class="empty">${item('journal')}<div><h3>${trip.id==='hr'?'Wie kent er een korte wandeling?':'De eerste bladzijde is nog leeg.'}</h3><p>${trip.id==='hr'?'Liefst eentje die ook weer beneden uitkomt. Prik je ideeën alvast op de kaart.':'Schrijf een verhaal of voeg een herinnering toe.'}</p>${a('compose','Ik weet wel iets','link',trip.id==='hr'?'idea':'story')}</div></div>`
 }
 function clean(){
+  photoTools.cleanup();
   if(picker){picker.remove();picker=null}
   clearTimeout(timer);
   soundboard.clean();
@@ -161,28 +188,30 @@ function pagesOf(r){
 function tile(p){return a('photo',pic(p.id,p.caption)+`<span>${esc(p.caption)}</span>`,'snap',p.id)}
 function album(){
   const book=findAlbum(selectedAlbum);
-  const list=albumPhotos();
   const related=book?stories().filter(r=>String(r.album)===String(book.id)):[];
   main.innerHTML=section(book?.title||'Fotoboek','photo','Foto’s toevoegen')+
   (book?`<div class="albumtools">${a('allphotos',icon('first',18)+' Alle albums','link')}
+  ${photos().length>book.photos.length?'<button type="button" class="link" data-pf="populate">'+icon('cam',17)+' Uit fotoboek kiezen</button>':''}
   ${a('compose',icon('pen',17)+' Vertel bij deze foto’s','btn outline','story')}
   ${book.lat!=null?a('locate',icon('map',17)+' Toon op kaart','link',book.id):''}${own(book)}</div>
   ${book.body?`<p class="book-note">${esc(book.body)}</p>`:''}
   ${related.length?`<div class="albumtools"><strong>Verhalen bij dit album</strong>${related.map(r=>a('story',esc(r.title),'link',r.id)).join('')}</div>`:''}`:
   `<div class="titlebar"><h2>Albums</h2>${a('compose',icon('plus',18)+' Nieuw album','btn outline','album')}</div>
-  <div class="book-grid">${albums().map(r=>a('album',`<span class="book-stack">${r.photos.slice(0,3).reverse().map(p=>pic(p.id,p.caption)).join('')}</span>
+  <div class="book-grid">${albums().map(r=>a('album',`<span class="book-stack">${r.photos.slice(0,3).reverse().map(p=>pic(p.id,p.caption)).join('')||'<span class="pf-blank">'+icon('cam',36)+'Foto’s toevoegen</span>'}</span>
   <strong>${esc(r.title)}</strong><small>${r.photos.length} ${r.photos.length===1?'foto':'foto’s'} · ${r.person?first(r.person):'Patrick Holidays'}${albumMusic.count(r.id)}</small>`,'book',r.id)).join('')||
-  '<p>Begin een album met de eerste foto’s van deze reis.</p>'}</div><h2 class="all-pics">Alle foto’s</h2>`)+
+  '<p>Begin een album met de eerste foto’s van deze reis.</p>'}</div><h2 class="all-pics">Foto’s</h2>`)+
   albumMusic.panel()+
-  (list.length?`<div class="albumtools"><span>${list.length} ${list.length===1?'foto':'foto’s'}</span>${a('slide',icon('play',15)+'Diavoorstelling','link')}${a('mix','Schud de foto’s','link')}</div><div class="album">${list.map(tile).join('')}</div>`:'<p>De eerste foto mag nog genomen worden.</p>')+
-  (trip.id!=='family'?a('choose','Losse familiefoto’s','link gap','family'):'')+'</section>'
+  '<div id="photo-grid"></div>'+
+  (trip.id!=='family'?a('family-photos','Naar het familiefotoboek','link gap'):'')+'</section>'
   albumMusic.bind();
+  photoTools.grid();
 }
 function light(id,slideshow=false,source=albumPhotos()){
    const list=source;let k=list.findIndex(p=>String(p.id)===String(id));if(k<0)return;
    photoList=list;photoIndex=k;
    let p=list[k];
-   modal(`${pic(p.id,p.caption,'eager')}<div class="viewerbar">${a('prev',icon('first'),'round')}<div>${esc(p.caption)}<small>${k+1} / ${list.length} ${slideshow?a('pause','Pauzeren','link'):''}</small></div>${a('next',icon('last'),'round')}</div>${p.entry?.kind==='photo'?own(p.entry):''}`,'viewer');
+   modal(`${pic(p.id,p.caption,'eager')}<div class="viewerbar">${a('prev',icon('first'),'round')}<div>${esc(p.caption)}<small>${k+1} / ${list.length} ${slideshow?a('pause','Pauzeren','link'):''}</small></div>${a('next',icon('last'),'round')}</div>`,'viewer');
+   photoTools.viewer(p,slideshow);
    dialog.insertAdjacentHTML('beforeend',albumMusic.viewerButton());
    albumMusic.sync();
    $('.viewer [data-act="prev"]').ariaLabel='Vorige foto';$('.viewer [data-act="next"]').ariaLabel='Volgende foto';
@@ -190,9 +219,10 @@ function light(id,slideshow=false,source=albumPhotos()){
 }
 function jump(step){light(photoList[(photoIndex+step+photoList.length)%photoList.length].id,false,photoList)}
 document.addEventListener('keydown',e=>{if(!dialog.open)return;const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;
+ if(e.target.closest('audio,input,select,textarea'))return;
  if(dialog.classList.contains('viewer'))jump(d);else if(dialog.classList.contains('reader')&&pagesOf(activeStory).length)story(activeStory.id,Math.min(pagesOf(activeStory).length-1,Math.max(0,scene+d)))})
 let sx;
-dialog.addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});
+dialog.addEventListener('touchstart',e=>sx=e.target.closest('audio,button')?NaN:e.touches[0].clientX,{passive:true});
 dialog.addEventListener('touchend',e=>{const d=sx-e.changedTouches[0].clientX;if(dialog.open&&dialog.classList.contains('viewer')&&Math.abs(d)>65)jump(Math.sign(d))},{passive:true});
 
 
@@ -254,7 +284,7 @@ const kinds={story:['pen','Verhaal'],album:['cam','Album'],photo:['cam','Foto’
 function addMenu(){
  modal(tag(trip.name)+'<h2>Wat wil je toevoegen?</h2><div class="addMenu">'+Object.entries(kinds).map(([k,[sym,name]])=>a('compose',icon(sym,27)+name,'pick',k)).join('')+'</div>')
 }
-function compose(kind,parent='',place=null){
+function compose(kind,parent='',place=null,options={}){
  const reply=kind==='reply',newTrip=kind==='trip',sound=kind==='audio',photo=kind==='photo',idea=kind==='idea',newAlbum=kind==='album',write=kind==='story';
  const needsMap=idea||newTrip,books=albums(),pool=photos();
  if(sound)stopAudio();
@@ -266,7 +296,7 @@ function compose(kind,parent='',place=null){
  <input type="hidden" name="kind" value="${kind}"><input type="hidden" name="trip" value="${trip.id}"><input type="hidden" name="parent" value="${esc(parent)}">
  ${reply?'<input type="hidden" name="title" value="Mijn versie">':`<label>${newTrip?'Bestemming':photo?'Bijschrift':'Titel'}<input name="title" maxlength="${newTrip?55:100}" required placeholder="${newTrip?'Bijvoorbeeld Gent':'Geef het een naam'}"></label>`}
  ${!sound&&!photo?`<label>${idea?'Wat gaan we hier doen?':newTrip?'Reisnotitie (optioneel)':newAlbum?'Over dit album (optioneel)':write?'Hoe begon het?':'Vertel…'}<textarea maxlength="${newTrip?200:6000}" rows="${newTrip||newAlbum?2:4}" name="body" ${newTrip||newAlbum?'':'required'}></textarea></label>`:''}
- ${selectBook}${sound?albumMusic.bookField(here==='photos'):newAlbum?albumMusic.trackField():''}
+ ${selectBook}${sound&&!options.forPhotos?albumMusic.bookField(here==='photos'):newAlbum?albumMusic.trackField():''}
  ${newAlbum&&pool.length?`<fieldset class="ref-picks"><legend>Foto’s uit ${esc(trip.name)}</legend><small>Klik in de volgorde die je in je album wilt.</small><div class="picker-grid">${pool.map(p=>`<label><input type="checkbox" value="${esc(p.id)}">${pic(p.id,p.caption)}<b></b></label>`).join('')}</div></fieldset>`:''}
  ${write?'<div id="frames"></div>':''}
  ${reply?'':`${sound?soundboard.fields():`<label>${newTrip?'Omslagfoto (optioneel)':photo?'Kies 1 tot 8 foto’s':newAlbum?'Of voeg nieuwe foto’s toe':'Extra foto’s (optioneel)'}<input type="file" name="media[]" accept="image/jpeg,image/png,image/webp" ${newTrip?'':'multiple'} ${photo?'required':''}></label>
@@ -277,6 +307,10 @@ function compose(kind,parent='',place=null){
  <div id="picker" class="map"></div><small id="coords">Tik op de kaart om je plek te kiezen.</small><input type="hidden" name="lat"><input type="hidden" name="lng"></details>`}
  <p class="error" role="alert"></p><div class="actions"><button type="submit" class="btn red">Opslaan</button>${a('close','Annuleren','link')}</div></form>`,'composer');
  const form=$('#create'),refs=[];
+ if(options.forPhotos){
+   form.elements.title.value=Array.from(options.forPhotos[0].caption).slice(0,100).join('');
+   form.insertAdjacentHTML('afterbegin',photoTools.summary(options.forPhotos,options.forPhotos.length===1?'Bij deze foto':'Bij deze foto’s'));
+ }
  if(sound)soundboard.setupForm(form);
  if(newAlbum&&pool.length){
     const checks=Array.from(form.querySelectorAll('.picker-grid input'));
@@ -284,6 +318,7 @@ function compose(kind,parent='',place=null){
       if(c.checked)refs.push(c.value);else refs.splice(refs.indexOf(c.value),1);
       checks.forEach(x=>x.parentElement.querySelector('b').textContent=x.checked?String(refs.indexOf(x.value)+1):'');
     })
+    for(const id of options.refs||[])checks.find(c=>c.value===id)?.click();
  }
  if(write&&form.elements.album){
    const memo=new Map();
@@ -346,6 +381,7 @@ function compose(kind,parent='',place=null){
   err.textContent='';
   if(needsMap&&!f.get('lat')){err.textContent='Kies een plek op de kaart.';return}
   if(newAlbum)f.set('refs',JSON.stringify(refs));
+  if(options.forPhotos)f.set('forPhotos',JSON.stringify(options.versions));
   if(write)f.set('scenes',JSON.stringify([...form.querySelectorAll('.frame')].map(el=>({pic:el.dataset.photo,title:'',body:el.querySelector('textarea').value}))));
   submit.disabled=true;submit.textContent='Bezig…';
   try{
@@ -356,6 +392,7 @@ function compose(kind,parent='',place=null){
     state=await api('add',f);
     if(!dialog.open||!form.isConnected){if(!dialog.open)render(false);return}
     close();
+    if(options.forPhotos){render(false);options.done();return}
     if(reply){render(false);story(parent,parent==='geel'?3:0)}
     else if(newTrip)go('home',state.rows.find(r=>r.kind==='trip'&&r.person===state.person).trip);
     else if(newAlbum)go('photos',trip.id,state.rows.find(r=>r.kind==='album'&&r.person===state.person&&r.trip===trip.id).id);
@@ -393,11 +430,12 @@ document.addEventListener('click',async e=>{
  case 'intro':close();window.patrickWelkom(true);break;
  case 'album':go('photos',trip.id,v);break;
  case 'allphotos':go('photos');break;
+ case 'family-photos':go('photos','family');break;
  case 'reply':compose('reply',v);break;
  case 'add':addMenu();break;
  case 'compose':compose(v);break;
  case 'book-sound':albumMusic.choose();break;
- case 'book-toggle':await albumMusic.toggle();break;
+ case 'book-toggle':dialog.querySelector('.pf-player audio')?.pause();await albumMusic.toggle();break;
  case 'book-unlink':albumMusic.remove();break;
  case 'book-link':case 'book-detach':{
    const attach=act==='book-link';
@@ -409,14 +447,17 @@ document.addEventListener('click',async e=>{
    break;
  }
 
- case 'remove':modal('<h2>Bijdrage weghalen?</h2><p>Hiermee verwijder je ook alle bestanden van deze bijdrage.</p><div class="actions">'+a('confirm','Verwijderen','btn red',v)+a('close','Annuleren','link')+'</div>');break;
+ case 'remove':{
+   const row=state.rows.find(r=>String(r.id)===v),book=row?.kind==='album';
+   modal((book?'<h2>Album weghalen?</h2><p>De foto’s blijven in het fotoboek en de geluiden op Radio Patrick.</p>':'<h2>Bijdrage weghalen?</h2><p>Hiermee verwijder je ook alle bestanden van deze bijdrage ('+(row?.files?.length||0)+').</p>')+'<div class="actions">'+a('confirm','Verwijderen','btn red',v)+a('close','Annuleren','link')+'</div>');break;
+ }
  case 'confirm':await update('remove',v);notify('Bijdrage verwijderd.');break;
- case 'photo':light(v);break;
+ case 'photo':if(!photoTools.selectPhoto(v))light(v);break;
  case 'prev':jump(-1);break;
  case 'next':jump(1);break;
- case 'slide':light(albumPhotos()[0].id,true);break;
- case 'pause':light(photoList[photoIndex].id);break;
- case 'mix':{const list=albumPhotos();for(let j=list.length-1;j>0;j--){let k=Math.floor(Math.random()*(j+1));[list[j],list[k]]=[list[k],list[j]]}$('.album').innerHTML=list.map(tile).join('');break}
+ case 'slide':if(albumPhotos().length)light(albumPhotos()[0].id,true);break;
+ case 'pause':light(photoList[photoIndex].id,false,photoList);break;
+ case 'mix':photoTools.shuffle();break;
  case 'scope':showAll=v==='all';render(false);break;
 
  case 'locate':pendingFocus=v;go('map');break;

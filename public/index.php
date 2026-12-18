@@ -68,6 +68,7 @@ if($action==='media'){
 }
 if($action!==''){
     if($post&&$action==='add')add($user);
+    elseif($post&&$action==='photos')changePhotos($user);
     elseif($post&&$action==='geocode'){
         require ROOT.'/app/geocode.php';
         geocode(field('q',180));
@@ -75,7 +76,10 @@ if($action!==''){
     elseif($post&&in_array($action,['linkSound','unlinkSound'],true))changeSound($user,$action==='unlinkSound');
     elseif($post&&$action==='remove')removeEntry($user);
     elseif($action!=='list'&& !($post&&$action==='switch'&&localTest()))fail('Onbekende actie.',404);
-    respond(['person'=>$user,'people'=>PEOPLE,'local'=>localTest(),'rows'=>listAll()]);
+    db()->beginTransaction();
+    $snapshot=['person'=>$user,'people'=>PEOPLE,'local'=>localTest(),'rows'=>listAll(),'photos'=>photoState()];
+    db()->commit();
+    respond($snapshot);
 }
 ?><!DOCTYPE html>
 <html lang="nl"><head>
@@ -86,10 +90,11 @@ if($action!==''){
 <link rel="stylesheet" href="assets/leaflet.css"><link rel="stylesheet" href="site.css?v=3">
 <link rel="stylesheet" href="welkom.css?v=3">
 <?php if($user):?>
-<link rel="stylesheet" href="atlas.css?v=5">
+<link rel="stylesheet" href="atlas.css?v=6">
 <link rel="stylesheet" href="radio.css?v=5">
 <?php endif;?>
 <link rel="stylesheet" href="boeken.css?v=5">
+<?php if($user):?><link rel="stylesheet" href="photos.css?v=6"><?php endif;?>
 </head><body>
 <?php if(!$user):?>
 <main class="login"><form id="login" class="paper">
@@ -104,8 +109,9 @@ if($action!==''){
 <dialog id="pop"></dialog><div class="toast" role="status" hidden></div>
 <script src="assets/leaflet.js" defer></script>
 <script src="welkom.js?v=4" defer></script>
-<script src="atlas.js?v=5" defer></script>
+<script src="atlas.js?v=6" defer></script>
 <script src="mixer.js?v=5" defer></script>
 <script src="radio.js?v=5" defer></script>
 <script src="albums.js?v=5" defer></script>
-<?php endif;?><script src="<?=$user?'?do=journaal&amp;v=5':'site.js?v=2'?>" defer></script></body></html>
+<script src="photos.js?v=6" defer></script>
+<?php endif;?><script src="<?=$user?'?do=journaal&amp;v=6':'site.js?v=2'?>" defer></script></body></html>

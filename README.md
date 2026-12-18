@@ -10,6 +10,14 @@ Je kunt een geluid koppelen aan meerdere albums van dezelfde reis of aan het hel
 
 Zoeken in familieherinneringen gebeurt in de browser. Alleen wanneer je een adreszoekopdracht verstuurt, vraagt de server de locatie op bij [Photon](https://photon.komoot.io/). De server hergebruikt maximaal 50 zoekresultaten tot twaalf uur lang. Je kunt ook zelf een plek op de kaart prikken.
 
+## Foto’s beheren
+
+Onder een foto en in de grote weergave vind je **Album**, **Geluid** en **Plek**. Gebruik **Selecteer** om maximaal 80 foto’s tegelijk te bewerken. Op de computer kun je een foto ook naar een album slepen. Via **Herstel** draai je de laatste wijziging terug zolang de melding zichtbaar is.
+
+Alle gezinsleden kunnen de foto’s van dezelfde reis ordenen. Vanuit een album verplaatst **Verplaatsen** de foto uit dat album en blijven andere albums behouden. Vanuit het volledige fotoboek zet die optie de foto alleen in het gekozen album. Gebruik **Ook toevoegen** om de bestaande albums te behouden. Onder **Losse foto’s** staan de foto’s zonder album. Een foto losmaken laat het bestand en de verhalen intact.
+
+Kies voor één foto of een selectie een bestaand geluid van de reis of maak een nieuwe opname. Luisteren kan via de afspeelknop bij de grote foto. De muziek voor het hele album staat daar los van. Met **Plek** kies je een bekende plek, zoek je een adres of sleep je de pin. De foto is daarna via de reiskaart terug te vinden.
+
 ## Op de testlaptop
 
 Open `Start.cmd` om de aparte Wamp-host te starten. Ga naar [de lokale testsite](http://127.0.0.42:8086/). Via het profiel wissel je tussen de gezinsleden. Sluit de losse Apache-instantie af met `bin/stop-wamp.ps1`. De testdatabase staat los van de productiegegevens.
@@ -30,6 +38,8 @@ De repository bevat de applicatie en de lokale startbestanden. Het persoonlijke 
 ## Controleren
 
 Voer `php bin/test-audio.php` uit voor de regressietests van de audiobestanden. Een opname heeft een instelbare limiet van één, twee of drie minuten. Kortere fragmenten zijn welkom. De server controleert zelf de lengte. De uploadlimiet is 16 MB per bestand en 48 MB per bijdrage.
+
+Voer `php bin/test-photos.php` uit om fotowijzigingen, gelijktijdige bewerkingen en het behoud van de originele bestanden te testen in een tijdelijke database.
 
 Controleer bij een release dat een bezoeker zonder sessie geen toegang krijgt tot het reisboek of de media. Maak bij versie-updates apart een back-up van de database, de uploads en het persoonlijke reispakket.
 

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__.'/audio.php';
+require_once __DIR__.'/photos.php';
 const ROOT = __DIR__.'/..';
 define('DATA', getenv('PH_DATA') ?: ROOT.'/runtime');
 define('FAMILY', getenv('PH_FAMILY') ?: ROOT.'/private');
@@ -22,6 +23,10 @@ function db(): PDO {
         CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT NOT NULL, trip TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, place TEXT NOT NULL, lat REAL, lng REAL, parent TEXT NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY, entry INTEGER NOT NULL REFERENCES entries(id) ON DELETE CASCADE, mime TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS limited (key TEXT PRIMARY KEY, at INTEGER, hits INTEGER);
+        CREATE TABLE IF NOT EXISTS photo_edits (
+            photo TEXT PRIMARY KEY, version INTEGER NOT NULL,
+            albums TEXT, track INTEGER REFERENCES entries(id) ON DELETE SET NULL, location TEXT
+        );
         CREATE TABLE IF NOT EXISTS album_audio (
             track INTEGER NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
             album TEXT NOT NULL, person TEXT NOT NULL,
@@ -121,7 +126,7 @@ function filesFor(string $kind):array {
     return $result;
 }
 function photoInProject(string $id,string $trip):bool{
-    if(ctype_digit($id) && (int)$id>=1 && (int)$id<=20)return $trip===((int)$id===16?'family':'fr');
+    if(preg_match('/^(?:[1-9]|1[0-9]|20)$/D',$id))return $trip===('16'===$id?'family':'fr');
     return (bool)query("SELECT 1 FROM media m JOIN entries e ON m.entry=e.id WHERE m.id=? AND e.trip=? AND m.mime LIKE 'image/%'",[$id,$trip])->fetchColumn();
 }
 function asList(string $key,int $max):array {
@@ -180,11 +185,12 @@ function add(string $person):void{
     }
     $album=in_array($kind,['story','photo'],true)?field('album'):'';
     $soundAlbum=$kind==='audio'?field('album'):'';
+    $forPhotos=$kind==='audio'?asList('forPhotos',80):[];
     $track=$kind==='album'?field('track'):'';
     $refs=$kind==='album'?asList('refs',80):[];
     $scenes=$kind==='story'?asList('scenes',80):[];
     if($kind==='album'&&!$files&&!$refs)fail('Kies ten minste één foto voor je album.');
-    $db=db();$db->beginTransaction();$moved=[];
+    $db=db();$db->exec('BEGIN IMMEDIATE');$moved=[];
     try{
         if($album!==''&&!validAlbum($trip,$album))fail('Kies een album uit deze reis.');
         foreach($refs as $ref)if(!is_string($ref)||!photoInProject($ref,$trip))fail('Een foto hoort niet bij deze reis.');
@@ -198,6 +204,13 @@ function add(string $person):void{
         query('INSERT INTO entries(person,trip,kind,title,body,place,lat,lng,parent,genre,duration,album,scenes,refs) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
           [$person,$trip,$kind,$title,$body,$place,$lat,$lng,$parent,$genre,$duration,$album,json_encode($pages),json_encode($refs)]);
         $id=(int)$db->lastInsertId();
+        $seen=[];
+        foreach($forPhotos as $photo){
+            if(!is_array($photo)||!is_string($photo['id']??null)||isset($seen[$photo['id']]))fail('Controleer de fotokeuze.');
+            $seen[$photo['id']]=true;
+            editPhoto($trip,['id'=>$photo['id'],'version'=>$photo['version']??null,'track'=>(string)$id]);
+        }
+        if($kind==='album')includeAlbumRefs($refs,(string)$id);
         if($soundAlbum!=='')linkSound($person,$trip,$soundAlbum,(string)$id);
         if($track!=='')linkSound($person,$trip,(string)$id,$track);
         if($kind==='trip')query('UPDATE entries SET trip=? WHERE id=?',['reis-'.$id,$id]);
@@ -208,25 +221,35 @@ function add(string $person):void{
             $moved[]=$dest;
             query('INSERT INTO media(id,entry,mime,position) VALUES(?,?,?,?)',[$item['id'],$id,$item['mime'],$position]);
         }
-        $db->commit();
+        $db->exec('COMMIT');
     }catch(Throwable $e){
-        $db->rollBack();foreach($moved as $f)unlink($f);throw $e;
+        $db->exec('ROLLBACK');foreach($moved as $f)unlink($f);throw $e;
     }
 }
 function removeEntry(string $person):void{
     $id=field('id');
+    if(!preg_match('/^[1-9][0-9]*$/D',$id))fail('Onbekende bijdrage.');
+    $db=db();$db->exec('BEGIN IMMEDIATE');
     $row=query('SELECT * FROM entries WHERE id=? AND person=?',[$id,$person])->fetch();
     if(!$row)fail('Alleen de maker kan dit weghalen.',403);
-    $db=db();$db->beginTransaction();
-    if(query("SELECT 1 FROM entries WHERE parent=? OR album=? OR (?='trip' AND trip=? AND id<>?)",[$id,$id,$row['kind'],$row['trip'],$id])->fetchColumn()){
-        $db->rollBack();fail('Er zijn nog bijdragen aan gekoppeld.');
+    if(query("SELECT 1 FROM entries WHERE parent=? OR (album=? AND kind<>'photo') OR (?='trip' AND trip=? AND id<>?)",[$id,$id,$row['kind'],$row['trip'],$id])->fetchColumn()){
+        $db->exec('ROLLBACK');fail('Er zijn nog bijdragen aan gekoppeld.');
     }
     $files=query('SELECT id FROM media WHERE entry=?',[$id])->fetchAll();
-    foreach($files as $f)if(query('SELECT 1 FROM entries WHERE instr(refs,?)>0 OR instr(scenes,?)>0',[$f['id'],$f['id']])->fetchColumn()){
-        $db->rollBack();fail('Een album of verhaal gebruikt deze foto nog.');
+    if($row['kind']==='album'){
+        detachAlbum($id,$row['trip'],json_decode($row['refs'],true));
+        if($files){
+            // De bestanden houden hun id en eigenaar. Bij een herhaald verwijderverzoek
+            // mag het oude album-id nooit naar de overgebleven fotobijdrage wijzen.
+            query("INSERT INTO entries(person,trip,kind,title,body,place,lat,lng,parent,created)
+                SELECT person,trip,'photo',title,'',place,lat,lng,'',created FROM entries WHERE id=?",[$id]);
+            query('UPDATE media SET entry=? WHERE entry=?',[$db->lastInsertId(),$id]);
+            $files=[];
+        }
     }
-    if($row['kind']==='album')query('DELETE FROM album_audio WHERE album=?',[(string)$row['id']]);
+    if($row['kind']==='audio')query('UPDATE photo_edits SET track=NULL,version=version+1 WHERE track=?',[$id]);
+    else foreach($files as $f)forgetPhoto($f['id']);
     query('DELETE FROM entries WHERE id=? AND person=?',[$id,$person]);
-    $db->commit();
+    $db->exec('COMMIT');
     foreach($files as $f)if(is_file(DATA.'/uploads/'.$f['id']))unlink(DATA.'/uploads/'.$f['id']);
 }
