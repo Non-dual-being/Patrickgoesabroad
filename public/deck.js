@@ -31,16 +31,34 @@ window.patrickDeck = function patrickDeck(env) {
   const effects={none:'Geen effect',echo:'Echo in de bergen',robot:'Robotstem',chipmunk:'Heliumstem',giant:'Reuzenstem',phone:'Telefooncel',reverse:'Achterstevoren'};
   const beats=window.patrickBeats;
   const refs=window.patrickBeatRefs,samples=window.patrickSamples;
+  const drops=window.patrickDrops;
+  const kits=[
+    ['Drumkit','disco'],['DJ FX','partyrock'],['Arcade','techno'],
+    ['Patrick op reis','party'],['Guilty Pleasures','billie']
+  ];
+  const bankButtons=['genrebank','hitbank','hitbank2'];
+  const presetKeys=['drumkit','dj-fx','arcade','patrick-op-reis','guilty-pleasures','feest-in-bonnieux'];
+  const bankOf=key=>!refs[key]?0:1+Math.floor(Object.keys(refs).indexOf(key)/9);
   const recordIcon=svg('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><path d="M5 12a7 7 0 0 1 7-7m0 14a7 7 0 0 0 7-7"/>',19);
   let releasePicker;
-  const flat={master:85,bass:0,treble:0};
+  const flat={master:85,bass:0,treble:0,tempo:0,quantize:false,filter:0};
+  let taps=[],bankNumber=0,displayStep=-1;
   const presets=()=>Object.entries(fx).map(([id,f])=>({name:f[0],source:'fx:'+id,effect:'none',loop:false,volume:80}));
   const fresh=(base,empty)=>({
     id:base?.id||null,dirty:false, files:new Map(), volume:base?.volume??54,beat:base?.beat||'none',
     mix:{...flat,...base?.mix},
     pads:base?base.pads.map(p=>({...p})):presets().map(p=>empty?{...p,name:'',source:''}:p),empty
   });
-  const symbol=(s,size)=>fx[s.slice(3)]?svg(fx[s.slice(3)][1],size):icon(s?'music':'plus',size);
+  const dropIcons=[
+    fx.kick[1],'<path d="M3 9v6m4-10v14m5-16v18m5-14v10m4-8v6"/>',
+    '<path d="M5 6h14l3 11-2 2-5-4H9l-5 4-2-2zM6 11h4m-2-2v4m8-1h.1m2-2h.1"/>',
+    '<circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>',
+    '<path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M7 10v2m3-4v6m4-6v6m3-4v2"/>'
+  ];
+  function symbol(s,size){
+    if(s.startsWith('drop:'))return svg(dropIcons[Math.floor((Number(s.slice(5))-1)/9)],size);
+    return fx[s.slice(3)]?svg(fx[s.slice(3)][1],size):icon(s?'music':'plus',size);
+  }
   const boards=()=>state().boards.filter(b=>b.trip===project().id);
   const byId=id=>boards().find(b=>String(b.id)===String(id));
   const songs=()=>entries().filter(r=>r.kind==='audio'&&r.files.length);
@@ -56,7 +74,7 @@ window.patrickDeck = function patrickDeck(env) {
   function launch(){
     return `<button type="button" class="dk-launch" data-go="deck">
       <span class="dk-mini" aria-hidden="true">${'<i></i>'.repeat(9)}</span>
-      <span><b>DJ Patrick</b><small>50 samples, 18 beats en negen tegels voor je eigen mix.</small></span>
+      <span><b>DJ Patrick</b><small>50 samples, ${drops.length} drops, ${Object.keys(beats).length} beats en jullie eigen opnames.</small></span>
       <strong>Open mengpaneel ${icon('last',17)}</strong></button>`;
   }
   function tile(p,i){
@@ -87,12 +105,78 @@ window.patrickDeck = function patrickDeck(env) {
         ${svg('<path d="M3 11a9 9 0 1 1 3 8M3 4v7h7"/>',17)}<span>Reset</span></button>
     </div>`;
   }
+  function performancePanel(){
+    return `<div class="dk-live" role="group" aria-label="Live bediening">
+      <div class="dk-tempo">
+        <button type="button" data-dk="slower" aria-label="Tempo één bpm lager">−</button>
+        <label><input id="dk-bpm" aria-label="Tempo in bpm" type="number" inputmode="numeric" min="60" max="190" step="1"> BPM</label>
+        <button type="button" data-dk="faster" aria-label="Tempo één bpm hoger">+</button>
+        <button type="button" data-dk="tap" title="Tik minstens twee keer op de maat">Tap</button>
+        <button type="button" data-dk="original" title="Herstel het oorspronkelijke tempo" aria-label="Oorspronkelijk tempo">↺</button>
+      </div>
+      <button data-dk="quantize" type="button" aria-pressed="false" title="Start losse tikken op de volgende halve tel">Op tel</button>
+      <div class="dk-sync"><button type="button" data-dk="goBeat"></button>
+      <div class="dk-bar" aria-hidden="true">${'<i></i>'.repeat(16)}</div></div>
+      <div class="dk-sweep">
+        <label for="dk-filter">Filter</label>
+        <input id="dk-filter" type="range" min="-100" max="100" step="1" value="${desk.mix.filter}">
+        <button type="button" data-dk="neutral" title="Zet filter uit" aria-label="Zet filter uit"></button>
+      </div>
+    </div>`;
+  }
+  const nativeTempo=()=>beats[desk.beat]?.[1]||120;
+  const currentTempo=()=>desk.mix.tempo||nativeTempo();
+  function showTempo(){
+    const input=$('#dk-bpm');
+    input.value=currentTempo();
+    action('slower').disabled=currentTempo()<=60;
+    action('faster').disabled=currentTempo()>=190;
+    action('original').disabled=!desk.mix.tempo;
+    action('quantize').setAttribute('aria-pressed',desk.mix.quantize);
+  }
+  function changeTempo(bpm,fromTap=false){
+    if(!fromTap)taps=[];
+    desk.mix.tempo=bpm===0?0:Math.min(190,Math.max(60,Math.round(bpm)));
+    engine.tempo(currentTempo());showBeat();changed();
+  }
+  function tapTempo(){
+    const now=performance.now();
+    if(now-taps.at(-1)>1400)taps=[];
+    if(now-taps.at(-1)<220)return;
+    taps.push(now);
+    if(taps.length>6)taps.shift();
+    const intervals=taps.slice(1).map((t,i)=>t-taps[i]).sort((a,b)=>a-b);
+    if(!intervals.length)return;
+    const mid=Math.floor(intervals.length/2);
+    const median=(intervals[mid]+intervals[Math.floor((intervals.length-1)/2)])/2;
+    changeTempo(60000/median,true);
+  }
+  function sweep(value){
+    const field=$('#dk-filter');
+    field.value=value;
+    const label=value===0?'Uit':(value<0?'LP ':'HP ')+Math.abs(value);
+    field.setAttribute('aria-valuetext',value===0?'Uit':(value<0?'Laagdoorlaat ':'Hoogdoorlaat ')+Math.abs(value)+' procent');
+    action('neutral').textContent=label;
+    desk.mix.filter=value;engine.filter(value);
+  }
+  function bindPerformance(){
+    const field=$('#dk-bpm'),slider=$('#dk-filter');
+    field.onchange=()=>{
+      if(field.value&&!saving)changeTempo(Number(field.value));
+      else showTempo();
+    };
+    field.onkeydown=e=>{if(e.key==='Enter')field.blur()};
+    slider.oninput=()=>{if(!saving){sweep(Number(slider.value));changed()}};
+    slider.ondblclick=()=>action('neutral').click();
+    engine.quantize(desk.mix.quantize);
+    sweep(desk.mix.filter);
+  }
   function paint(){
     main.innerHTML=`<section class="wrap dk-page">
       <div class="dk-top">
         <div><button class="triplink" data-go="radio">${icon('first',15)} Radio Patrick · ${esc(project().name)}</button>
           <h1>DJ Patrick<span class="dk-rays" aria-hidden="true"></span></h1></div>
-        <div class="dk-nav"><button type="button" class="btn sc-open" data-dk="crate">${recordIcon} Samples <span>50</span></button>
+        <div class="dk-nav"><button type="button" class="btn sc-open" data-dk="crate">${recordIcon} Samples <span>${50+drops.length}</span></button>
           <button type="button" class="btn outline" data-dk="library">${folder} Borden</button>
           <button type="button" class="btn" data-dk="save">${saveIcon} Bord bewaren</button></div>
       </div>
@@ -105,13 +189,15 @@ window.patrickDeck = function patrickDeck(env) {
             <button type="button" data-dk="take" aria-pressed="false"><i></i><span>Mix opnemen</span></button>
           </div>
         </div>
+        ${performancePanel()}
         <div class="dk-grid">${desk.pads.map(tile).join('')}</div>
         <div class="dk-channels">
           <div class="dk-rhythm">
             <div class="dk-label"><h2>Beats</h2><span></span><div class="dk-pulse" aria-hidden="true">${'<i></i>'.repeat(4)}</div></div>
             <div class="sc-banks" role="group" aria-label="Kies een beatgroep">
               <button type="button" data-dk="genrebank">Genres</button>
-              <button type="button" data-dk="hitbank">Hitbeats</button>
+              <button type="button" data-dk="hitbank">Hits 1</button>
+              <button type="button" data-dk="hitbank2">Hits 2</button>
             </div>
             <div class="dk-beats"></div>
             <div class="sc-hint"></div>
@@ -123,8 +209,15 @@ window.patrickDeck = function patrickDeck(env) {
       </div>
       <div class="dk-help"><span>${loopIcon} <strong>Loop</strong> herhaalt op de maat.</span> <span>${dial} <strong>Wijzig</strong> om te knippen of een effect te kiezen.</span>
         <span><strong>Kanalen</strong> voor volume, mute en solo.</span>${samples.link}</div>
+      <details class="dk-tips"><summary>Zo speel je live</summary>
+        <p>Start een beat en tik een paar keer op <b>Tap</b> in je eigen tempo. Met <b>Op tel</b> vallen losse tikken op de eerstvolgende halve tel. Loops lopen vanzelf mee. Als je het tempo wijzigt, verandert ook de toonhoogte van de beat en de loops.</p>
+        <p>Schuif het filter naar links voor een doffe clubbas of naar rechts voor een dun radiogeluid. Tik op de filterwaarde om alles weer helder te laten klinken.</p>
+        <p>Speel met <b>1 t/m 9</b> en stop alles met <b>Esc</b>. Sleep een geluidsbestand op een tegel om er een stukje uit te knippen. Na <b>Bord bewaren</b> vindt de familie dat stukje terug onder <b>Samples → Familie</b>. Bij <b>Borden</b> kun je de link kopiëren om hem door te sturen.</p>
+      </details>
     </section>`;
-    boardStamp();beatBank(!!refs[desk.beat]);showTake();resetChannels();engine.mix(desk.mix);
+    taps=[];displayStep=-1;
+    boardStamp();beatBank(bankOf(desk.beat));showTake();resetChannels();engine.mix(desk.mix);
+    bindPerformance();
     for(const input of buttons('input[data-tone]'))input.oninput=()=>{
       if(saving)return;
       const key=input.dataset.tone;
@@ -145,32 +238,40 @@ window.patrickDeck = function patrickDeck(env) {
     $('.dk-name small').innerHTML=desk.dirty?'Nog niet bewaard':b?'Van '+first(b.person)+(b.parent?' · Remix':''):'Tik op een tegel om te spelen';
   }
   function changed(){
-    const base=fresh(byId(desk.id),desk.empty);
+    const base=desk.preset||fresh(byId(desk.id),desk.empty);
     desk.dirty=desk.beat!==base.beat||desk.volume!==base.volume||Object.keys(flat).some(k=>desk.mix[k]!==base.mix[k])||
       desk.pads.some((p,i)=>Object.keys(p).some(k=>p[k]!==base.pads[i][k]));
     boardStamp();
   }
-  function beatBank(hits){
-    action('genrebank').setAttribute('aria-pressed',String(!hits));
-    action('hitbank').setAttribute('aria-pressed',String(hits));
-    $('.dk-beats').innerHTML=Object.entries(beats).filter(([k])=>Boolean(refs[k])===hits).map(([k,b])=>
+  function beatBank(bank){
+    bankNumber=bank;
+    bankButtons.forEach((actionName,i)=>action(actionName).setAttribute('aria-pressed',String(i===bank)));
+    $('.dk-beats').innerHTML=Object.entries(beats).filter(([k])=>bankOf(k)===bank).map(([k,b])=>
       `<button type="button" data-dk="beat" data-key="${k}" aria-pressed="false" title="${esc(refs[k]?.artist||b[0])} · ${b[1]} bpm"><b>${esc(b[0])}</b><small>${b[1]} bpm</small></button>`
     ).join('');
     showBeat();
   }
   function showBeat(){
     const label=$('.dk-label span');
-    const hits=action('hitbank').getAttribute('aria-pressed')==='true';
     const current=liveBeat!=='none'?liveBeat:desk.beat;
-    const ref=refs[current],other=current!=='none'&&!!ref!==hits;
+    const ref=refs[current],other=current!=='none'&&bankOf(current)!==bankNumber;
+    const transport=action('goBeat'),playing=liveBeat!=='none';
+    const beatName=beats[current]?.[0]||beats.disco[0];
+    transport.title=(playing?'Stop ':'Start ')+beatName;
+    transport.setAttribute('aria-label',transport.title);
+    transport.setAttribute('aria-pressed',playing);
+    transport.innerHTML=(playing?stopIcon:icon('play',16))+`<span>${esc(beatName)}</span>`;
     label.textContent=liveBeat!=='none'?(solo.size?'Solo actief':other?beats[liveBeat][0]:'In de maat'):desk.beat!=='none'?'Tik om te starten':'Kies een ritme';
-    $('.sc-hint').innerHTML=other?`<button type="button" data-dk="${hits?'genrebank':'hitbank'}">Naar ${esc(beats[current][0])} ↗</button>`:
+    $('.sc-hint').innerHTML=other?`<button type="button" data-dk="${bankButtons[bankOf(current)]}">Naar ${esc(beats[current][0])} ↗</button>`:
       ref?`Eigen ritme · <a target="_blank" rel="noopener noreferrer" href="${esc(ref.url)}">Tempo van ${esc(ref.artist)} ↗</a>`:
-      hits?'Eigen ritmes op het tempo van bekende hits.':'';
+      bankNumber?'Eigen ritmes op het tempo van bekende hits.':'';
     for(const b of buttons('[data-dk=beat]')){
+      const selected=current===b.dataset.key;
       b.setAttribute('aria-pressed',String(liveBeat===b.dataset.key));
+      b.querySelector('small').textContent=(selected?currentTempo():beats[b.dataset.key][1])+' bpm';
       b.classList.toggle('dk-preferred',liveBeat==='none'&&desk.beat===b.dataset.key);
     }
+    showTempo();
     signal();
   }
   function signal(){
@@ -189,6 +290,13 @@ window.patrickDeck = function patrickDeck(env) {
     bar.setAttribute('aria-valuenow',Math.round(100*peak));
     Array.from(bar.children).forEach((lamp,i)=>lamp.classList.toggle('lit',i<count));
     buttons('.dk-pulse i').forEach((lamp,i)=>lamp.classList.toggle('lit',i===step));
+    const perf=engine.performance();
+    const next=perf.bpm?Math.floor(perf.position)%16:-1;
+    if(next!==displayStep){
+      displayStep=next;
+      buttons('.dk-bar i').forEach((lamp,i)=>lamp.classList.toggle('on',i===next));
+    }
+    for(const i of running)action('play',i).style.setProperty('--played',(perf.pads[i]||0)*100+'%');
   }
   function markPad(i,on){
     if(i===-1){
@@ -198,6 +306,7 @@ window.patrickDeck = function patrickDeck(env) {
     }
     if(on)running.add(i);else running.delete(i);
     action('play',i)?.setAttribute('aria-pressed',String(on));
+    if(!on)action('play',i)?.style.removeProperty('--played');
     action('padstop',i).hidden=!on;
     signal();
   }
@@ -315,6 +424,7 @@ window.patrickDeck = function patrickDeck(env) {
   async function sourceFile(source,local,signal){
     if(source.startsWith('local:'))return local||desk.files.get(source);
     const id=source.split(':')[1];
+    if(source.startsWith('drop:'))return drops.find(drop=>drop.id===id).make();
     const res=await fetch(source.startsWith('sample:')?samples.url(samples.byID(id)):media(id),{signal});
     if(!res.ok)throw Error();
     return res.blob();
@@ -339,8 +449,11 @@ window.patrickDeck = function patrickDeck(env) {
     }
     const next=liveBeat===key?'none':key;
     pauseTake();
-    if(desk.beat!==next){desk.beat=next;changed()}
-    engine.beat(next,solo.size?0:desk.volume);
+    if(desk.beat!==next){
+      if(desk.beat!=='none'&&next!=='none'){desk.mix.tempo=0;taps=[]}
+      desk.beat=next;changed();
+    }
+    engine.beat(next,solo.size?0:desk.volume,desk.mix.tempo||undefined);
   }
   function clean(){
     releasePicker?.();releasePicker=null;
@@ -350,11 +463,14 @@ window.patrickDeck = function patrickDeck(env) {
       editSession=null;
     }
   }
+  function familyBank(){
+    return {family:window.patrickFamilyClips({boards,first}),sourceURL:source=>media(source.split(':')[1])};
+  }
   function crate(){
     engine.stopAll();pauseTake();
     modal('<div class="sc-picker"></div>','dk-sheet sc-modal');
     releasePicker=samples.picker(dialog.querySelector('.sc-picker'),{
-      esc,icon,pads:desk.pads,onChoose:(index,sound)=>edit(index,null,sound)
+      esc,icon,...familyBank(),pads:desk.pads,onChoose:(index,sound)=>edit(index,null,sound)
     });
   }
   function edit(i,drop,initial){
@@ -370,9 +486,9 @@ window.patrickDeck = function patrickDeck(env) {
         <button type="button" class="btn red" data-dk="mic" aria-pressed="false">${icon('mic',18)} Opnemen</button>
         <label class="btn outline">${icon('music',18)} Bestand<input type="file" accept=".mp3,.m4a,.aac,.wav,.ogg,.webm,audio/*" aria-label="Geluid uploaden"></label>
       </div>
-      <small role="status">Neem op of kies een bestand tot 3 minuten. Knip er tot 30 seconden uit.</small>
+      <small role="status">Neem op of kies een bestand tot 15 minuten en 80 MB. Knip er tot 30 seconden uit.</small>
       <div class="dk-pick">
-        <button type="button" class="sc-pick" data-dk="pick">${recordIcon} Platenkoffer · 50 samples ${icon('last',16)}</button>
+        <button type="button" class="sc-pick" data-dk="pick">${recordIcon} Muziek, drops &amp; familie ${icon('last',16)}</button>
         <small class="sc-songinfo"></small>
         ${desk.take?'<button class="dk-reuse" type="button" data-dk="reuse">Gebruik mijn laatste mix</button>':''}
         <details ${fromRadio.length&&(!p.source||p.source.startsWith('fx:'))?'open':''}><summary>Radio Patrick (${fromRadio.length})</summary>
@@ -400,7 +516,7 @@ window.patrickDeck = function patrickDeck(env) {
       action('apply').disabled=action('preview').disabled=busy||mic||!p.source;
       action('mic').disabled=busy;
       for(const b of buttons('.dk-pick button,[data-dk=clear]',form))b.disabled=busy||mic;
-      file.disabled=busy||mic;
+      effect.disabled=file.disabled=busy||mic;
     };
     const clips=window.patrickClips({
       container:form.querySelector('.dk-wavebox'),
@@ -465,7 +581,10 @@ window.patrickDeck = function patrickDeck(env) {
     }
     function choose(sample){
       clips.clear();
-      setSource('sample:'+sample.id,sample.alias);inspect();
+      if(sample.source)setSource(sample.source,sample.name);
+      else if(sample.make)setSource('drop:'+sample.id,sample.title);
+      else setSource('sample:'+sample.id,sample.alias);
+      inspect();
     }
     function browse(){
       engine.stopPad(-1);
@@ -477,7 +596,7 @@ window.patrickDeck = function patrickDeck(env) {
         dialog.classList.remove('sc-modal');form.classList.remove('sc-browsing');
         action('pick').focus({preventScroll:true});dialog.scrollTop=0;
       }
-      releasePicker=samples.picker(pane,{esc,icon,index:i,pads:desk.pads,onReturn:back,
+      releasePicker=samples.picker(pane,{esc,icon,...familyBank(),index:i,pads:desk.pads,onReturn:back,
         onChoose:(_,sample)=>{back();choose(sample)}});
       dialog.scrollTop=0;pane.querySelector('.sc-back').focus({preventScroll:true});
     }
@@ -547,6 +666,8 @@ window.patrickDeck = function patrickDeck(env) {
       <p>${publish?'De hele familie kan je opname terugluisteren. Bewaar ook je bord als ze met de tegels mogen spelen.':
         original?'Je bewaart je eigen versie van <b>'+esc(original.title)+'</b> van '+first(original.person)+'. Het vorige bord blijft bestaan.':
         'Iedereen op deze reis kan met jouw negen tegels en beat spelen en een eigen versie bewaren.'}</p>
+      ${!publish&&draft.pads.some(p=>p.source.startsWith('local:'))?
+        '<p>Je geselecteerde fragmenten komen ook bij <b>Samples → Familie</b>. Kies audio die je mag delen.</p>':''}
       <label>${publish?'Titel van de mix':'Naam van het bord'}<input name="title" maxlength="80" required value="${esc(cut(title,80))}"></label>
       ${publish?`<label>Genre<select name="genre">${['Muziek','Patrick','Blooper','Uitspraak','Sfeer','Overig'].map(g=>`<option>${g}</option>`).join('')}</select></label>`:''}
       <p class="error" role="alert"></p>
@@ -580,7 +701,7 @@ window.patrickDeck = function patrickDeck(env) {
         if(publish)draft.published=true;
         else{
           const saved=next.boards.find(b=>b.id===next.savedBoard);
-          draft.id=saved.id;
+          draft.id=saved.id;draft.preset=null;draft.presetName='';draft.slug=null;
           draft.pads=saved.pads.map(p=>({...p}));
           draft.dirty=false;draft.files.clear();
         }
@@ -594,7 +715,8 @@ window.patrickDeck = function patrickDeck(env) {
     };
   }
   function stampURL(){
-    history.replaceState(null,'','#'+project().id+'/deck'+(desk.id?'/'+desk.id:''));
+    const slug=desk.id||desk.slug;
+    history.replaceState(null,'','#'+project().id+'/deck'+(slug?'/'+slug:''));
   }
   function library(){
     pauseTake();
@@ -605,13 +727,30 @@ window.patrickDeck = function patrickDeck(env) {
         <button type="button" class="btn outline" data-dk="open" data-index="blank">${icon('plus',15)} Leeg bord</button>
       </div>
       <button type="button" class="btn sc-set" data-dk="open" data-index="partyset">${recordIcon} Feest in Bonnieux · 9 samples</button>
+      <div class="dk-kits">${kits.map(([name,beat],i)=>`<button type="button" data-dk="open" data-index="drops${i}">
+        <b>${name}</b><small>${esc(beats[beat][0])} · ${beats[beat][1]} bpm</small></button>`).join('')}</div>
       <p>Iedereen kan een eigen versie maken. Je vindt het origineel hier altijd terug.</p>
+      ${byId(desk.id)||desk.slug?`<button type="button" data-dk="copy" class="btn dk-copy">Kopieer link naar ${esc(boardTitle())}</button>
+      ${desk.dirty?'<small>De link opent het origineel. Bewaar eerst je bord om je wijzigingen te delen.</small>':''}
+      <input type="text" aria-label="Bordlink voor de familie" hidden readonly data-dk="boardlink">`:''}
       <div class="dk-list">${list.map(b=>{
         const origin=byId(b.parent);
         return `<button type="button" data-dk="open" data-index="${b.id}" aria-current="${b.id===desk.id}">
           <span class="dk-mini" aria-hidden="true">${b.pads.map(p=>p.source?'<i></i>':'<i class="dk-off"></i>').join('')}</span>
           <span><b>${esc(b.title)}</b><small>${first(b.person)} · ${esc(b.created.slice(0,10).split('-').reverse().join('-'))}${origin?' · Remix van '+esc(origin.title):' · Origineel'}</small></span>${icon('last',17)}</button>`;
       }).join('')||'<p>Er is nog geen bord bewaard voor deze reis.</p>'}</div>`,'dk-sheet');
+  }
+  async function copyBoard(){
+    const url=new URL(location.href);
+    url.search='';
+    url.hash=project().id+'/deck/'+(desk.id||desk.slug);
+    const field=action('boardlink');
+    try{
+      await navigator.clipboard.writeText(url.href);
+      if(field.isConnected)action('copy').textContent='Link naar het bord gekopieerd!';
+    }catch{
+      if(field.isConnected){field.value=url.href;field.hidden=false;field.select()}
+    }
   }
   function openBoard(key,confirmed=false){
     if(desk.dirty&&!confirmed){
@@ -622,16 +761,30 @@ window.patrickDeck = function patrickDeck(env) {
       return;
     }
     const selected=byId(key);
-    if(!selected&&!['factory','blank','partyset'].includes(key))return;
+    const kit=kits.findIndex((_,i)=>key==='drops'+i);
+    if(!selected&&kit<0&&!['factory','blank','partyset'].includes(key))return;
     close();engine.stopAll();
-    Object.assign(desk,fresh(selected,key==='blank'),{presetName:''});
-    if(key==='partyset'){
-      desk.presetName='Feest in Bonnieux';desk.beat='barbra';
-      desk.pads=['01','03','10','11','15','29','30','35','38'].map(id=>({
+    const slug=key==='partyset'?'feest-in-bonnieux':presetKeys[kit];
+    Object.assign(desk,newDesk(selected,key==='blank',slug));
+    stampURL();paint();
+  }
+  function newDesk(selected,empty,slug){
+    const draft={...fresh(selected,empty),presetName:'',preset:null,slug};
+    const kit=presetKeys.indexOf(slug);
+    if(slug==='feest-in-bonnieux'){
+      draft.presetName='Feest in Bonnieux';draft.beat='barbra';
+      draft.pads=['01','03','10','11','15','29','30','35','38'].map(id=>({
         name:samples.byID(id).alias,source:'sample:'+id,effect:'none',loop:false,volume:80
       }));
+    }else if(kit>=0){
+      [draft.presetName,draft.beat]=kits[kit];
+      draft.pads=drops.slice(kit*9,kit*9+9).map(d=>({
+        name:d.title,source:'drop:'+d.id,effect:'none',loop:false,volume:80
+      }));
+      draft.mix.quantize=true;
     }
-    stampURL();paint();
+    if(draft.presetName)draft.preset=fresh(draft,false);
+    return draft;
   }
   function click(e){
     const b=e.target.closest('button[data-dk]');
@@ -662,7 +815,16 @@ window.patrickDeck = function patrickDeck(env) {
           input.value=flat[input.dataset.tone];
           input.dispatchEvent(new Event('input'));
         }
+        sweep(0);desk.mix.quantize=false;engine.quantize(false);changeTempo(0);
         muted.clear();solo.clear();levels();break;
+      case 'tap':tapTempo();break;
+      case 'slower':changeTempo(currentTempo()-1);break;
+      case 'faster':changeTempo(currentTempo()+1);break;
+      case 'original':changeTempo(0);break;
+      case 'neutral':sweep(0);changed();break;
+      case 'quantize':
+        desk.mix.quantize=!desk.mix.quantize;
+        engine.quantize(desk.mix.quantize);showTempo();changed();break;
       case 'loop':{
         const p=desk.pads[i];
         p.loop=!p.loop;b.setAttribute('aria-pressed',String(p.loop));
@@ -671,8 +833,13 @@ window.patrickDeck = function patrickDeck(env) {
       }
       case 'edit':edit(i);break;
       case 'crate':crate();break;
-      case 'hitbank':case 'genrebank':beatBank(dk==='hitbank');break;
+      case 'hitbank':case 'genrebank':case 'hitbank2':beatBank(bankButtons.indexOf(dk));break;
       case 'beat':setBeat(key);break;
+      case 'goBeat':
+        if(liveBeat!=='none')engine.beat('none',0);
+        else setBeat(desk.beat==='none'?'disco':desk.beat);
+        break;
+      case 'copy':copyBoard();break;
       case 'stop':
         engine.stopAll();pauseTake();
         if(readying){pending.length=0;engine.finish()}
@@ -726,10 +893,11 @@ window.patrickDeck = function patrickDeck(env) {
     const key=state().person+'/'+project().id;
     const saved=byId(id);
     let draft=drafts.get(key);
-    if(!draft||saved&&draft.id!==saved.id){
+    const slug=presetKeys.includes(id)?id:undefined;
+    if(!draft||saved&&draft.id!==saved.id||slug&&draft.slug!==slug){
       if(draft?.dirty)notify('Je hebt nog een onbewaard bord. Kies Borden om te wisselen.');
       else{
-        draft={...fresh(saved,false),take:draft?.take,published:draft?.published};
+        draft={...newDesk(saved,false,slug),take:draft?.take,published:draft?.published};
         drafts.set(key,draft);
       }
     }

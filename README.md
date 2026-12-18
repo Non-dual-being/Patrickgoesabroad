@@ -4,19 +4,21 @@ Patrick Holidays is een besloten reisboek. Elke vakantie heeft een eigen kaart, 
 
 ## DJ Patrick
 
-Kies **Borden → Feest in Bonnieux** voor een startset met negen fragmenten. Tik op **Barbra Streisand** om het ritme te starten. **Hitbeats** bevat negen eigen arrangementen op het tempo van bekende nummers. Met **Genres** ga je terug naar de negen vertrouwde beats. De opnames van de popartiesten zitten er niet in.
+Kies **Borden → Guilty Pleasures**, start de beat met de gele afspeelknop en tik op **Hie-hie!**. Probeer ook **Drumkit**, **DJ FX**, **Arcade**, **Patrick op reis** en **Feest in Bonnieux**. Met **Hits 1** en **Hits 2** kies je uit achttien eigen arrangementen op het tempo van bekende nummers. Onder **Genres** staan negen andere beats. De kreten en ritmes maakt de browser met een synthesizer.
 
-Open **Samples**, kies de doeltegel en zoek op titel of categorie. Beluister een fragment met de afspeelknop. Met **+** open je het in de editor. Via **Wijzig → Platenkoffer** kun je direct van geluid wisselen. De 50 fragmenten laden pas als je ze gebruikt.
+Open **Samples**, kies de doeltegel en zoek op titel of categorie. Onder **Muziek** staan 50 fragmenten en onder **Drops** 45 korte geluiden. **Familie** verzamelt per reis de geluidsfragmenten uit bewaarde borden, ook als iemand ze later opnieuw gebruikt. Je kunt ook zoeken op bordnaam en maker van het bord. Beluister een fragment met de afspeelknop. Met **+** open je het in de editor.
 
 Open **Radio Patrick → Open mengpaneel** in een reis. Tik op de negen tegels of speel met de toetsen 1 t/m 9. Elke tik start een los geluid opnieuw. De kleine stopknop zet één tegel stil. Met **Stop alles** of Escape rond je de opname af en stop je alle geluiden.
 
-Kies **Wijzig** of tik op de schuifjes van een tegel. Neem tot drie minuten op, sleep een bestand op een tegel of kies een opname van Radio Patrick of je laatste mix. Versleep de gele randen op de golfvorm om maximaal 30 seconden uit de opname te halen. Met **Inzoomen** en de tijdvelden kun je de selectie nauwkeurig bijstellen. Gebruik **Luister** en daarna **Op tegel zetten**. Alleen de gekozen uitsnede gaat mee bij het bewaren. Een nummer van Radio Patrick kun je ook in zijn geheel gebruiken.
+Kies **Wijzig** of tik op de schuifjes van een tegel. Neem tot drie minuten op, sleep een bestand van maximaal 15 minuten en 80 MB op een tegel of kies een opname van Radio Patrick of je laatste mix. Versleep de gele randen op de golfvorm om maximaal 30 seconden uit de opname te halen. Met **Inzoomen** en de tijdvelden kun je de selectie nauwkeurig bijstellen. Gebruik **Luister** en daarna **Op tegel zetten**. Alleen de gekozen uitsnede van een nieuw bestand gaat mee bij het bewaren. Een nummer van Radio Patrick kun je ook in zijn geheel gebruiken. Gebruik audio die je met de familie mag delen.
 
 Zet **Loop** aan en tik op een tegel. Met een beat erbij start de lus op een hele of halve tel. De ingebouwde drums volgen het tempo. De volledige fragmenten uit de platenkoffer veranderen in een loop iets van snelheid en toonhoogte om op hele tellen te passen. Bij eigen opnames en bijgeknipte fragmenten vult het paneel de laatste halve tel zo nodig met stilte. De toonhoogte van stemmen blijft zo behouden. Wissel van beat om alle lopende lussen opnieuw uit te lijnen. Tik nogmaals op de tegel om de lus te stoppen.
 
-Onder **Kanalen** regel je het volume per tegel. Met **Mute** demp je een tegel. Met **Solo** hoor je alleen de gekozen tegels. Beide werken live in de opname. Een bewaard bord onthoudt de volumes, de beat en de instellingen van **Master**, **Bas** en **Hoog**. Mute en Solo zijn tijdelijk. **Reset** zet de hoofdregelaars terug en heft Mute en Solo op.
+Speel of stop de gekozen beat met de knop naast de maatlampjes. Stel met **Tap**, de plus en min of het getal een tempo van 60 tot 190 bpm in. Lopende loops houden hun positie en veranderen mee in snelheid en toonhoogte. Met **Op tel** vallen ook losse tikken op de eerstvolgende halve tel. Zet het filter naar links om hoog weg te draaien of naar rechts om laag weg te draaien. Tik op de filterwaarde om het filter uit te schakelen.
 
-**Bord bewaren** maakt per reis een nieuwe versie met een eigen naam, maker en verwijzing naar het oorspronkelijke bord. Ook als een radiobijdrage wordt verwijderd, blijft de kopie op een bewaard bord afspeelbaar. Via **Borden** kun je ook met een leeg bord beginnen.
+Onder **Kanalen** regel je het volume per tegel. Met **Mute** demp je een tegel. Met **Solo** hoor je alleen de gekozen tegels. Beide werken live in de opname. Een bord onthoudt de volumes, beat, tempo, filter, **Op tel**, **Master**, **Bas** en **Hoog**. Mute en Solo zijn tijdelijk. **Reset** zet de hoofdregelaars terug en heft Mute en Solo op.
+
+**Bord bewaren** maakt per reis een nieuwe versie met een eigen naam, maker en verwijzing naar het oorspronkelijke bord. Via **Borden → Kopieer link** stuur je de laatst bewaarde versie door aan andere familieleden. De site blijft achter de familielogin. Ook als een radiobijdrage wordt verwijderd, blijft de kopie op een bewaard bord afspeelbaar.
 
 **Mix opnemen** neemt tot drie minuten van het mengpaneel op. Luister terug, download het WAV-bestand of zet het met een titel en genre op Radio Patrick. De mix en het bord bewaar je apart. Onbewaarde opnames en wijzigingen blijven alleen in het geopende tabblad beschikbaar.
 
@@ -57,7 +59,7 @@ De repository bevat de applicatie en de lokale startbestanden. Het persoonlijke 
 
 Voer `php bin/test-boards.php` uit voor de tests van de negen tegels, versiegeschiedenis, reisscheiding en het behoud van geluiden.
 
-Met `node bin/test-deck.cjs` test je de timing van de loops bij alle achttien beats, de toonregeling en het opnieuw starten van geluidsfragmenten. Deze test gebruikt een gesimuleerde audioklok en heeft geen extra pakketten nodig. Met `node bin/test-samples.cjs` controleer je de audiobestanden, credits, speelduur en hitbeats.
+Met `node bin/test-deck.cjs` test je de timing op alle 27 beats, tempowisselingen, kwantisatie, filters, toonregeling en het opnieuw starten van geluidsfragmenten. Deze test gebruikt een gesimuleerde audioklok en heeft geen extra pakketten nodig. Met `node bin/test-samples.cjs` controleer je de audiobestanden, credits, speelduur en hitbeats. Met `node bin/test-drops.cjs` controleer je de 45 gesynthetiseerde geluiden.
 
 Voer `php bin/test-audio.php` uit voor de regressietests van de audiobestanden. Een opname heeft een instelbare limiet van één, twee of drie minuten. Kortere fragmenten zijn welkom. De server controleert zelf de lengte. De uploadlimiet is 16 MB per bestand en 48 MB per bijdrage.
 

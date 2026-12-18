@@ -52,5 +52,5 @@ for(const [k,[name,bpm]] of Object.entries(window.patrickBeats)){
     assert.equal(new URL(ref.url).hostname,'songbpm.com');
   }
 }
-assert.deepEqual([grooves.size,Object.keys(window.patrickBeatRefs).length],[18,9]);
-console.log('50 unieke opnames, volume, duur, bronvermelding en 18 beats van 16 tellen OK.');
+assert.deepEqual([grooves.size,Object.keys(window.patrickBeatRefs).length],[27,18]);
+console.log('50 unieke opnames, volume, duur, bronvermelding en 27 beats van 16 tellen met 18 hitbeats OK.');

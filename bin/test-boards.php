@@ -27,6 +27,8 @@ function boardTest(string $code,int $status=200):void {
             'name'=>'Bubbels','source'=>'fx:bubbles','loop'=>true,'effect'=>'robot','volume'=>80
         ])];
         $_POST=['trip'=>'fr','title'=>'Eerste versie'];
+        $liveDefaults=['tempo'=>0,'quantize'=>false,'filter'=>0];
+        $flat=['master'=>85,'bass'=>0,'treble'=>0];
         PHP;
     $proc=proc_open([PHP_BINARY,'-r',$script.$code],[1=>['pipe','w']],$pipes);
     $out=stream_get_contents($pipes[1]);
@@ -55,6 +57,10 @@ try{
     boardTest('$board["pads"][8]["source"]="fx:anders";save();',422);
     foreach(['sample:00','sample:51','sample:1','sample:001','sample:9a','Sample:01','sample:01.wav',"sample:01\n"] as $source)
         boardTest('$board["pads"][0]["source"]='.var_export($source,true).';save();',422);
+    foreach(['drop:00','drop:46','drop:1','drop:010','Drop:05',"drop:45\n"] as $source)
+        boardTest('$board["pads"][3]["source"]='.var_export($source,true).';save();',422);
+    boardTest('$board["pads"][8]["source"]="private:".$audio;save();',422);
+    boardTest('$board["pads"][0]["source"]="private:01";save();',422);
     boardTest('$board["pads"][2]["loop"]="true";save();',422);
     boardTest('$board["pads"][7]["effect"]="anders";save();',422);
     boardTest('$board["pads"][3]["source"]="local:3";save();',422);
@@ -62,7 +68,11 @@ try{
     boardTest('$board["beat"]="anders";save();',422);
     boardTest('$board["mix"]=null;save();',422);
     boardTest('$board["mix"]=["master"=>85,"bass"=>0];save();',422);
-    foreach(['master'=>[-1,101,'85',false],'bass'=>[-13,13,1.5],'treble'=>[-13,13,'0']] as $key=>$values){
+    foreach([
+        'master'=>[-1,101,'85',false],'bass'=>[-13,13,1.5],'treble'=>[-13,13,'0'],
+        'tempo'=>[-1,59,191,110.5,'100',null],'quantize'=>[0,1,'true',null],
+        'filter'=>[-101,101,0.5,'0',null]
+    ] as $key=>$values){
         foreach($values as $bad){
             $mix=array_replace(['master'=>85,'bass'=>0,'treble'=>0],[$key=>$bad]);
             boardTest('$board["mix"]='.var_export($mix,true).';save();',422);
@@ -122,12 +132,12 @@ try{
     boardTest('check(validTrip("reis-3") && count(boardState())===4);');
     // Simuleer een reisboek van vóór de toonregeling in de tijdelijke testdatabase.
     boardTest(<<<'PHP'
-        check(boardState()[0]['mix']===['master'=>85,'bass'=>0,'treble'=>0]);
-        db()->exec('DROP TABLE board_mix');
+        check(boardState()[0]['mix']===$flat+$liveDefaults);
+        db()->exec('DROP TABLE board_mix; DROP TABLE board_live');
         PHP);
     boardTest(<<<'PHP'
         $existing=boardState();
-        check(count($existing)===4 && $existing[0]['mix']===['master'=>85,'bass'=>0,'treble'=>0]);
+        check(count($existing)===4 && $existing[0]['mix']===$flat+$liveDefaults);
         check(!isset($existing[0]['master']) && !isset($existing[0]['bass']) && !isset($existing[0]['treble']));
         $_POST['parent']='1';
         foreach(['hiphop','house','reggae','techno','dnb','reggaeton','none'] as $i=>$genre){
@@ -136,15 +146,17 @@ try{
             $id=save('b');
             $versions=boardState();
             $new=array_shift($versions);
-            check($new['id']===$id && $new['mix']===$board['mix'] && $new['beat']===$genre);
+            check($new['id']===$id && $new['mix']===$board['mix']+$liveDefaults && $new['beat']===$genre);
             check($new['parent']===(int)$_POST['parent'] && $versions===$existing);
             $_POST['parent']=(string)$id;
             array_unshift($existing,$new);
         }
+        // Vorige versie met toonregeling, nog zonder tempo en filter.
+        db()->exec('DROP TABLE board_live');
         PHP);
     boardTest(<<<'PHP'
         $versions=boardState();
-        check($versions[0]['mix']===['master'=>0,'bass'=>12,'treble'=>-12]);
+        check($versions[0]['mix']===['master'=>0,'bass'=>12,'treble'=>-12]+$liveDefaults);
         db()->exec("CREATE TEMP TRIGGER fail_mix BEFORE INSERT ON board_mix
             BEGIN SELECT RAISE(ABORT,'testfout'); END");
         try{save();check(false);}catch(PDOException $e){check(str_contains($e->getMessage(),'testfout'));}
@@ -167,6 +179,65 @@ try{
             array_unshift($existing,$new);
         }
         check(glob(DATA.'/uploads/*')===$files && query('SELECT count(*) FROM board_clips')->fetchColumn()===$clips);
+        PHP);
+    boardTest(<<<'PHP'
+        $files=glob(DATA.'/uploads/*');
+        $clips=query('SELECT count(*) FROM board_clips')->fetchColumn();
+        $existing=boardState();
+        $_POST['parent']='1';
+        foreach(['everything','yeah','allido','thriller','partyrock','macarena','ymca','gangnam','cotton'] as $i=>$beat){
+            $board['beat']=$beat;
+            $board['mix']=$flat+match($i){
+                0=>['tempo'=>98],
+                1=>['quantize'=>true],
+                2=>['filter'=>-56],
+                default=>['tempo'=>$i%2?60:190,'quantize'=>$i%2===0,'filter'=>$i%2?-100:100]
+            };
+            for($j=0;$j<9;$j++)$board['pads'][$j]['source']=sprintf('drop:%02d',1+($i*9+$j)%45);
+            $id=save('b');
+            $versions=boardState();
+            $new=array_shift($versions);
+            check($new['id']===$id && $new['beat']===$beat && $new['pads']===$board['pads']);
+            check($new['mix']===array_replace($flat+$liveDefaults,$board['mix']));
+            check($new['parent']===(int)$_POST['parent'] && $versions===$existing);
+            $_POST['parent']=(string)$id;
+            array_unshift($existing,$new);
+        }
+        check(glob(DATA.'/uploads/*')===$files && query('SELECT count(*) FROM board_clips')->fetchColumn()===$clips);
+        PHP);
+    boardTest(<<<'PHP'
+        $versions=boardState();
+        check($versions[0]['mix']===$flat+['tempo'=>190,'quantize'=>true,'filter'=>100]);
+        check(!isset($versions[0]['tempo'],$versions[0]['quantize'],$versions[0]['filter']));
+        $count=query('SELECT count(*) FROM board_mix')->fetchColumn();
+        db()->exec("CREATE TEMP TRIGGER fail_live BEFORE INSERT ON board_live
+            BEGIN SELECT RAISE(ABORT,'testfout'); END");
+        try{save();check(false);}catch(PDOException $e){check(str_contains($e->getMessage(),'testfout'));}
+        check(boardState()===$versions && query('SELECT count(*) FROM board_mix')->fetchColumn()===$count);
+        PHP);
+    // Een andere maker kan hetzelfde fragment hergebruiken in een los bord en een eigen remix.
+    boardTest(<<<'PHP'
+        $before=boardState();
+        $original=array_column($before,null,'id')[1];
+        $source=$original['pads'][0]['source'];
+        check($original['trip']==='fr' && $original['person']==='a' && str_starts_with($source,'clip:'));
+        $files=glob(DATA.'/uploads/*');
+        $clips=query('SELECT count(*) FROM board_clips')->fetchColumn();
+        $board['pads'][5]['source']=$source;
+        $board['pads'][5]['effect']='phone';
+        $_POST['title']='Los bord';
+        $other=save('b');
+        $_POST['parent']=(string)$other;
+        $_POST['title']='Eigen remix';
+        $board['pads'][8]['source']=$source;
+        $remix=save('b');
+        $after=boardState();
+        [$second,$first]=$after;
+        check($first['id']===$other && $first['parent']===null && $first['person']==='b');
+        check($first['pads'][5]['source']===$source && $first['pads'][5]['effect']==='phone');
+        check($second['id']===$remix && $second['parent']===$other && $second['pads'][8]['source']===$source);
+        check(array_slice($after,2)===$before && glob(DATA.'/uploads/*')===$files);
+        check(query('SELECT count(*) FROM board_clips')->fetchColumn()===$clips);
         PHP);
     echo "$n mengpaneeltests geslaagd.\n";
 }finally{

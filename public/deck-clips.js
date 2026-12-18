@@ -29,6 +29,11 @@ window.patrickClips = function ({container, onStatus, onMic, onReady, onError, o
   function editor() {
     const total = samples.length, initialEnd = end, minimum = Math.min(total, step);
     const seconds = i => (i / rate).toFixed(2).replace('.', ',');
+    const clock = i => {
+      const t = Math.round(i / rate);
+      return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+    };
+    const longTrack = total > maxClip;
     const clamp = (x, min, max) => Math.max(min, Math.min(x, max));
     const field = (side, label) => `<div class="dk-cut-field">
       <span>${label} (s)</span>
@@ -48,12 +53,19 @@ window.patrickClips = function ({container, onStatus, onMic, onReady, onError, o
         <canvas aria-hidden="true"></canvas>
         <div class="dk-cut-selection"><i></i><i></i></div>
       </div>
+      ${longTrack ? '<div class="dk-cut-ruler" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>' : ''}
       <div class="dk-cut-times">${field('start','Begin')}${field('end','Einde')}</div>
+      ${longTrack ? `<div class="dk-cut-skip">
+        <button type="button" data-trim="earlier" aria-label="Verplaats fragment 15 seconden terug">−15 s</button>
+        <span></span>
+        <button type="button" data-trim="later" aria-label="Verplaats fragment 15 seconden verder">+15 s</button>
+      </div>` : ''}
     </div>`;
     const root = container.firstElementChild, find = sel => root.querySelector(sel);
     const wave = find('.dk-trim-wave'), canvas = find('canvas'), selection = find('.dk-cut-selection');
     const reset = find('[data-trim=reset]'), zoom = find('[data-trim=zoom]');
     const left = find('[data-trim=start]'), right = find('[data-trim=end]');
+    const earlier = find('[data-trim=earlier]'), later = find('[data-trim=later]');
     let from = 0, to = total, drag;
 
     // Bereken de pieken alleen als het zichtbare stuk of de breedte verandert.
@@ -91,7 +103,16 @@ window.patrickClips = function ({container, onStatus, onMic, onReady, onError, o
       reset.disabled = !changed;
       zoom.disabled = !zoomed && end - start >= total * .8;
       zoom.textContent = zoomed ? 'Uitzoomen' : 'Inzoomen';
-      find('output').textContent = seconds(end - start) + ' s / ' + seconds(total) + ' s';
+      find('output').textContent = seconds(end - start) + ' s / ' + (longTrack ? clock(total) : seconds(total) + ' s');
+      if (longTrack) {
+        earlier.disabled = start === 0;
+        later.disabled = end === total;
+        find('.dk-cut-skip span').textContent = clock(start) + ' – ' + clock(end);
+        root.querySelectorAll('.dk-cut-ruler span').forEach((label, i) => {
+          const point = from + (to - from) * i / 4;
+          label.textContent = to - from < rate * 4 ? seconds(point) : clock(point);
+        });
+      }
       selection.style.left = (start - from) * 100 / (to - from) + '%';
       selection.style.right = (to - end) * 100 / (to - from) + '%';
     }
@@ -100,10 +121,17 @@ window.patrickClips = function ({container, onStatus, onMic, onReady, onError, o
       draw();
       show();
     }
+    function focusClip() {
+      const room = Math.max(5 * step, Math.round((end - start) / 3));
+      view(Math.max(0, start - room), Math.min(total, end + room));
+    }
     function set(a, b) {
       const moved = a !== start || b !== end;
       start = a; end = b;
-      if (start < from || end > to) view(0, total);
+      if (start < from || end > to) {
+        if (longTrack && !drag) focusClip();
+        else view(0, total);
+      }
       else show();
       if (moved) onChange(start !== 0 || end !== initialEnd);
     }
@@ -134,8 +162,9 @@ window.patrickClips = function ({container, onStatus, onMic, onReady, onError, o
       input.onfocus = () => input.select();
       input.onchange = () => {
         const raw = input.value.trim().replace(',', '.');
-        if (!/^\d{1,3}(?:\.\d{0,3})?$/.test(raw)) return show();
-        const frame = Math.round(Number(raw) * rate);
+        const time = /^(?:(\d{1,2}):([0-5]?\d(?:\.\d{0,3})?)|(\d{1,3}(?:\.\d{0,3})?))$/.exec(raw);
+        if (!time) return show();
+        const frame = Math.round(rate * (time[3] === undefined ? Number(time[1]) * 60 + Number(time[2]) : Number(time[3])));
         if (seconds(frame) === seconds(value())) return show();
         edge(side, frame);
       };
@@ -148,11 +177,14 @@ window.patrickClips = function ({container, onStatus, onMic, onReady, onError, o
       };
     }
     wire(left, 'start'); wire(right, 'end');
-    reset.onclick = () => { set(0, initialEnd); view(0, total); };
+    if (longTrack) {
+      earlier.onclick = () => move(start - 15 * rate, end - start);
+      later.onclick = () => move(start + 15 * rate, end - start);
+    }
+    reset.onclick = () => { from = 0; to = total; set(0, initialEnd); draw(); };
     zoom.onclick = () => {
       if (from || to < total) return view(0, total);
-      const room = Math.max(5 * step, Math.round((end - start) / 3));
-      view(Math.max(0, start - room), Math.min(total, end + room));
+      focusClip();
     };
 
     function position(e) {
@@ -163,7 +195,7 @@ window.patrickClips = function ({container, onStatus, onMic, onReady, onError, o
       if (drag || e.button !== 0) return;
       wave.setPointerCapture(e.pointerId);
       const pos = position(e);
-      const near = 17 * (to - from) / wave.getBoundingClientRect().width;
+      const near = Math.min((end - start) / 3, 17 * (to - from) / wave.getBoundingClientRect().width);
       const l = Math.abs(pos - start), r = Math.abs(pos - end);
       let side = 'move';
       if (e.target === selection.firstElementChild) side = 'start';
@@ -187,11 +219,11 @@ window.patrickClips = function ({container, onStatus, onMic, onReady, onError, o
       }
     };
     wave.onlostpointercapture = () => { drag = null; };
-    show(); draw();
+    show();
     if (window.ResizeObserver) {
       resize = new ResizeObserver(draw);
       resize.observe(wave);
-    }
+    } else draw();
   }
 
   function release() {
@@ -226,9 +258,12 @@ window.patrickClips = function ({container, onStatus, onMic, onReady, onError, o
     onStatus('', false);
   }
 
-  async function convert(blob, ticket, existing = false) {
-    if (!blob?.size || blob.size > 16 * 1024 * 1024)
-      return fail('Kies een geluid tot 16 MB of neem opnieuw op.');
+  async function convert(blob, ticket, {existing = false, importing = false} = {}) {
+    // Knip een geïmporteerd nummer lokaal. Bij het bewaren van een bord gaat
+    // alleen het gekozen fragment van maximaal dertig seconden naar de familie.
+    const maxMB = importing ? 80 : 16;
+    if (!blob?.size || blob.size > maxMB * 1024 * 1024)
+      return fail('Kies een geluid tot ' + maxMB + ' MB of neem opnieuw op.');
     onStatus('Fragment klaarmaken…', true);
     let audio;
     try {
@@ -240,26 +275,33 @@ window.patrickClips = function ({container, onStatus, onMic, onReady, onError, o
       return;
     }
     if (ticket !== version) return;
-    if (!audio.length || audio.duration > 180.25)
-      return fail('Kies een fragment van maximaal drie minuten.');
+    if (!audio.length || audio.duration > (importing ? 900 : 180.25))
+      return fail(importing ? 'Kies een nummer van maximaal 15 minuten.' :
+        'Kies een fragment van maximaal drie minuten.');
 
-    samples = new Float32Array(audio.length);
-    for (let channel = 0; channel < audio.numberOfChannels; channel++) {
+    // Hergebruik kanaal 1 van de gedecodeerde kopie. Zo vermijden we bij een
+    // kwartier stereo nog eens 110 MiB extra opslag voor een apart monospoor.
+    samples = audio.getChannelData(0);
+    for (let channel = 1; channel < audio.numberOfChannels; channel++) {
       const data = audio.getChannelData(channel);
-      for (let i = 0; i < samples.length; i++) samples[i] += data[i] / audio.numberOfChannels;
+      for (let i = 0; i < samples.length; i++) samples[i] += data[i];
+    }
+    if (audio.numberOfChannels > 1) {
+      for (let i = 0; i < samples.length; i++) samples[i] /= audio.numberOfChannels;
     }
     start = 0;
     end = existing ? samples.length : Math.min(samples.length, maxClip);
     if (container) editor();
-    onStatus(samples.length > maxClip ? 'Sleep de gele randen voor een fragment tot 30 s.' :
-      'Sleep de gele randen om je fragment te kiezen.', false);
+    onStatus(samples.length > maxClip
+      ? 'Tik in het nummer en zoom in. Sleep de gele randen voor een fragment tot 30 s.'
+      : 'Sleep de gele randen om je fragment te kiezen.', false);
     if (!existing) onReady(cut(), end / rate, end < samples.length);
   }
 
   function inspect(blob) {
     if (closed || !blob) return;
     cancel();
-    return convert(blob, version, true);
+    return convert(blob, version, {existing:true});
   }
 
   function load(file) {
@@ -267,7 +309,7 @@ window.patrickClips = function ({container, onStatus, onMic, onReady, onError, o
     cancel();
     if (!/\.(mp3|wav|m4a|aac|ogg|webm)$/i.test(file.name))
       return fail('Kies een MP3, WAV, M4A, AAC, OGG of WebM.');
-    return convert(file, version);
+    return convert(file, version, {importing:true});
   }
 
   function stop() {

@@ -23,7 +23,25 @@
     despacito: {title:'Despacito', artist:'Luis Fonsi ft. Daddy Yankee', bpm:89,
       url:'https://songbpm.com/%40luis-fonsi/despacito'},
     lights: {title:'Blinding Lights', artist:'The Weeknd', bpm:171,
-      url:'https://songbpm.com/%40the-weeknd/blinding-lights'}
+      url:'https://songbpm.com/%40the-weeknd/blinding-lights'},
+    everything: {title:'Give Me Everything', artist:'Pitbull ft. Ne-Yo, Afrojack & Nayer', bpm:129,
+      url:'https://songbpm.com/%40pitbull/give-me-everything-feat-ne-yo-afrojack-nayer'},
+    yeah: {title:'Yeah!', artist:'Usher ft. Lil Jon & Ludacris', bpm:105,
+      url:'https://songbpm.com/%40usher/yeah-feat-lil-jon-ludacris'},
+    allido: {title:'All I Do Is Win', artist:'DJ Khaled ft. T-Pain, Ludacris, Snoop Dogg & Rick Ross', bpm:150,
+      url:'https://songbpm.com/%40dj-khaled/all-i-do-is-win'},
+    thriller: {title:'Thriller', artist:'Michael Jackson', bpm:118,
+      url:'https://songbpm.com/%40michael-jackson/thriller'},
+    partyrock: {title:'Party Rock Anthem', artist:'LMFAO ft. Lauren Bennett & GoonRock', bpm:130,
+      url:'https://songbpm.com/%40lmfao/party-rock-anthem'},
+    macarena: {title:'Macarena', artist:'Los del Río · Bayside Boys Remix', bpm:103,
+      url:'https://songbpm.com/%40los-del-rio/macarena---bayside-boys-remix'},
+    ymca: {title:'Y.M.C.A.', artist:'Village People', bpm:127,
+      url:'https://songbpm.com/%40village-people/ymca-original-version-1978-cdm6a'},
+    gangnam: {title:'Gangnam Style', artist:'PSY', bpm:132,
+      url:'https://songbpm.com/%40psy/gangnam-style'},
+    cotton: {title:'Cotton Eye Joe', artist:'Rednex', bpm:132,
+      url:'https://songbpm.com/%40rednex/cotton-eye-joe---mastered-1994'}
   };
   const beats = window.patrickBeats = {
     disco: ['Disco Patrick', 120], chill: ['Hangmat', 90], party: ['Gele route', 128],
@@ -267,6 +285,23 @@
               (base + .52*Math.sin(phase*3.94)*Math.exp(-41*t));
             case 'pluck': return end * Math.exp(-7*t) *
               (base + Math.exp(-15*t)*(.44*harmonic + .29*Math.sin(phase*3)));
+            case 'piano': return end * Math.exp(-4*t) *
+              (.7*base + .3*Math.sin(phase*1.004) + .4*harmonic + .22*Math.sin(phase*3.012));
+            case 'sub': return end * Math.exp(-1.5*t) *
+              (.90*Math.sin(phase+.82*(1-Math.exp(-85*t))) + .20*harmonic);
+            case 'pulse': return end * Math.exp(-2.6*t) *
+              Math.tanh(2.4*(base + .45*Math.sin(phase*1.009) + .35*harmonic));
+            case 'choir': return end * Math.sin(Math.PI*t/time) *
+              (.65*base + .45*Math.sin(phase*.987) + .27*Math.sin(phase*3.007));
+            case 'bounce': return end * Math.exp(-4*t) *
+              Math.sin(phase + 2.4*Math.exp(-14*t)*harmonic);
+            case 'fiddle': {
+              const x = phase + .34*Math.sin(tau*5.6*t);
+              return end * Math.min(1,74*t) *
+                (.75*Math.sin(x) + .4*Math.sin(x*2) + .32*Math.sin(x*3) + .18*Math.sin(x*5));
+            }
+            case 'banjo': return end * Math.exp(-15*t) *
+              (base + .6*harmonic + .46*Math.sin(phase*3.02) + .21*Math.sin(phase*4.05));
           }
         });
         sounds.set(key,sound);
@@ -378,6 +413,109 @@
         line('bass',[0,.5,1,1.5,2,2.5,3,3.5],[root,root+12],.46,.54);
         stab('strings',[0,2],[root+12+third,root+19],1.96,.13);
         line('brass',[.5,1.25,2.5,3.5],[root+24,root+31,root+24+third,root+19],.46,.18);
+      } else if (style === 'everything') {
+        // Danspop met een opverende pianopartij en lange synths tussen de kicks.
+        const root = [36,41,38,43][bar], third = bar===2 ? 3 : 4;
+        part(kick,[0,1,2,3],.93);
+        part(clap,[1,3],1.21);
+        part(open,[.5,1.5,2.5,3.5],.77);
+        part(hat,[.75,1.75,2.75,3.75],.61);
+        line('sub',[.25,1.25,2.25,3.25],[root,root,root+7,root],.67,.43);
+        stab('piano',[0,.75,1.5,2.75,3.5],[root+12,root+12+third,root+19],.53,.145);
+        line('strings',[.35,2.35],[root+24,root+19],1.42,.16);
+        if (fill) part(snare,[2.75,3,3.25,3.375,3.5,3.625],.55);
+      } else if (style === 'yeah') {
+        // Crunk met losse syncope, diepe bas en korte synthkreten.
+        const drops = bar%2 ? [0,.75,2.5,3.75] : [0,1.75,2.5];
+        part(kick,drops);
+        part(clap,[1,3],1.26);
+        part(rim,[1.02,3.02],.69);
+        part(hat,[0,.5,1.5,2,2.5,3.5],.89);
+        if (fill) part(hat,[3.125,3.25,3.375,3.625,3.75,3.875],.88);
+        line('sub',drops,[33,33,40,36],.76,.58);
+        line('pulse',[.25,1.5,2.25,2.75],[69,72,76,67],.27,.20);
+        line('bounce',[.5,1.75,3.5],[81,79,76],.19,.14);
+      } else if (style === 'allido') {
+        // Halftime met fanfare, een brede snare en een roffel op de hi-hat.
+        const root = [36,36,32,34][bar];
+        part(kick,bar%2 ? [0,.5,3,3.5] : [0,1.5,2.75]);
+        part(snare,[2],1.21);
+        part(clap,[2.045],1.25);
+        part(hat,[0,.5,1,1.5,2,2.5,3,3.5],.79);
+        if (fill) for (let i=0; i<8; i++) hat(start+3+i/8,.66+i*.06);
+        line('sub',[0,2.75],[root,root+7],1.24,.52);
+        stab('brass',[0,1.5,3],[root+12,root+19,root+24],.58,.22);
+        line('choir',[0,2],[root+24,root+22],1.92,.17);
+      } else if (style === 'thriller') {
+        // Donkere funk met een wiegende octaafbas en een zwevend koor.
+        const root = bar===2 ? 41 : 38;
+        part(kick,[0,1.5,2,3.75]);
+        part(snare,[1,3]);
+        part(clap,[1.035,3.035],.62);
+        part(hat,[0,.5,1,1.5,2,2.5,3],.75);
+        part(open,[3.5],.73);
+        line('bass',[0,.75,1.25,1.5,2.25,2.75,3.5],[root,root+12,root+7,root,root+10,root+7,root],.34,.57);
+        stab('choir',[0],[root+15,root+19,root+25],3.72,.12);
+        if (bar%2) stab('brass',[1.75,3.25],[root+15,root+22],.22,.19);
+        if (fill) part(thump,[2.25,2.5,3.25,3.5],.79);
+      } else if (style === 'partyrock') {
+        // Stampende electro met een shuffle en een korte onderbreking.
+        const root = [33,36,38,40][bar], count = fill ? 2 : 4;
+        for (let i=0; i<count; i++) {
+          kick(start+i,1.25);
+          if (i%2) snare(start+i);
+          hat(start+i+.30,.81);
+          open(start+i+.5,.89);
+          hat(start+i+.80,.65);
+          line('pulse',[i+.35,i+.75],[root,root+12],.21,.43);
+        }
+        line('bounce',fill ? [0,.5,1.5] : [0,.5,1.5,2.25,3,3.5],
+          [root+24,root+31,root+24,root+36],.40,.26);
+        if (fill) part(clap,[2,3.5]);
+      } else if (style === 'macarena') {
+        // Latinpop met handgeklap, een clave over twee maten en getokkelde akkoorden.
+        const root = [43,38,36,38][bar];
+        part(kick,[0,1.5,2,3.5],.82);
+        part(clap,[1,3],1.27);
+        part(rim,bar%2 ? [1,2] : [0,1.5,3],.86);
+        for (let i=0; i<16; i++) hat(start+i/4,[.38,.54,.82,.39][i%4]);
+        line('bass',[0,.75,1.75,2.5,3.5],[root,root+7,root,root+12,root+7],.52,.47);
+        stab('pluck',[.5,1.5,2.5,3.5],[root+16,root+19,root+24],.36,.18);
+        line('wood',[.25,2.25,2.75],[root+24,root+31,root+28],.31,.27);
+      } else if (style === 'ymca') {
+        // Disco met lopende bas, strijkers en een antwoord van de blazers.
+        const root = [36,38,43,41][bar], third = bar===1 ? 3 : 4;
+        part(kick,[0,1,2,3]);
+        part(snare,[1,3],.81);
+        part(clap,[1.025,3.025],.79);
+        part(open,[.5,1.5,2.5,3.5],.85);
+        line('bass',[0,.5,1,1.5,2,2.5,3,3.5],
+          [root,root+12,root+third,root+7,root,root+12,root+7,root+third],.47,.45);
+        line('strings',[.5,1.5,2.5,3.5],[root+24,root+19],.39,.17);
+        stab('brass',bar%2 ? [.75,1.5,3] : [0,2.5],[root+12+third,root+19,root+24],.41,.2);
+      } else if (style === 'gangnam') {
+        // Galop met een verende, gemoduleerde bas en korte dubbele accenten.
+        for (let i=0; i<4; i++) {
+          kick(start+i,1.12);
+          if (i%2) clap(start+i,1.34);
+          open(start+i+.50,.86);
+          part(rim,[i+.5,i+.75],.39);
+          line('bounce',[i+.29,i+.54,i+.79],[35,47,i===3 ? 42 : 35],.21,.55);
+        }
+        line('pulse',bar%2 ? [.25,.5,2.25,2.5] : [1.25,1.5,3.25,3.5],[66,71,74,71],.20,.17);
+        if (fill) part(snare,[3,3.25,3.5,3.75],.73);
+      } else if (style === 'cotton') {
+        // Countrydance met banjo en een huppelende viool.
+        const root = [38,43,38,33][bar];
+        part(kick,[0,1,2,3]);
+        part(clap,[1,3],1.23);
+        part(thump,[0,2],.70);
+        part(hat,[.5,1.5,2.5,3.5],.95);
+        line('bass',[0,1,2,3],[root,root+7],.69,.43);
+        line('banjo',[.25,.5,.75,1.5,2.25,2.5,2.75,3.5],
+          [root+12,root+19,root+16,root+24],.33,.27);
+        line('fiddle',[0,.5,1.25,1.5,2.5,3.5],
+          [root+31,root+28,root+24,root+31,root+24,root+28],.34,.19);
       }
     }
   }

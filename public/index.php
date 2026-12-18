@@ -106,8 +106,9 @@ if($action!==''){
 <link rel="stylesheet" href="atlas.css?v=6">
 <link rel="stylesheet" href="radio.css?v=5">
 <link rel="stylesheet" href="deck.css?v=3">
-<link rel="stylesheet" href="samples.css?v=1">
-<link rel="stylesheet" href="deck-trim.css?v=2">
+<link rel="stylesheet" href="samples.css?v=2">
+<link rel="stylesheet" href="deck-trim.css?v=3">
+<link rel="stylesheet" href="performance.css?v=1">
 <?php endif;?>
 <link rel="stylesheet" href="boeken.css?v=5">
 <?php if($user):?><link rel="stylesheet" href="photos.css?v=6"><?php endif;?>
@@ -127,11 +128,13 @@ if($action!==''){
 <script src="welkom.js?v=4" defer></script>
 <script src="atlas.js?v=6" defer></script>
 <script src="samplebank.js?v=1" defer></script>
-<script src="samples.js?v=1" defer></script>
-<script src="mixer.js?v=9" defer></script>
-<script src="deck-audio.js?v=3" defer></script>
-<script src="deck-clips.js?v=2" defer></script>
-<script src="deck.js?v=3" defer></script>
+<script src="drops.js?v=1" defer></script>
+<script src="familysounds.js?v=1" defer></script>
+<script src="samples.js?v=2" defer></script>
+<script src="mixer.js?v=10" defer></script>
+<script src="deck-audio.js?v=4" defer></script>
+<script src="deck-clips.js?v=3" defer></script>
+<script src="deck.js?v=4" defer></script>
 <script src="radio.js?v=9" defer></script>
 <script src="albums.js?v=5" defer></script>
 <script src="photos.js?v=6" defer></script>

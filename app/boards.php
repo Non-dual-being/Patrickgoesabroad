@@ -3,20 +3,23 @@ declare(strict_types=1);
 
 const BOARD_BEATS=[
     'none','disco','chill','party','hiphop','house','reggae','techno','dnb','reggaeton',
-    'billie','barbra','baby','uptown','seven','rockyou','shape','despacito','lights'
+    'billie','barbra','baby','uptown','seven','rockyou','shape','despacito','lights',
+    'everything','yeah','allido','thriller','partyrock','macarena','ymca','gangnam','cotton'
 ];
-const BOARD_MIX_DEFAULT=['master'=>85,'bass'=>0,'treble'=>0];
+const BOARD_MIX_DEFAULT=['master'=>85,'bass'=>0,'treble'=>0,'tempo'=>0,'quantize'=>false,'filter'=>0];
 
 function boardState():array {
     // Oudere versies hebben geen menginstellingen en klinken met de neutrale stand als voorheen.
-    $rows=query('SELECT b.*,m.master,m.bass,m.treble FROM boards b
-        LEFT JOIN board_mix m ON m.board=b.id ORDER BY b.id DESC')->fetchAll();
+    $rows=query('SELECT b.*,m.master,m.bass,m.treble,l.tempo,l.quantize,l.filter FROM boards b
+        LEFT JOIN board_mix m ON m.board=b.id
+        LEFT JOIN board_live l ON l.board=b.id ORDER BY b.id DESC')->fetchAll();
     foreach($rows as &$row){
         $row['pads']=json_decode($row['pads'],true,5,JSON_THROW_ON_ERROR);
         foreach(BOARD_MIX_DEFAULT as $key=>$default){
             $row['mix'][$key]=$row[$key]??$default;
             unset($row[$key]);
         }
+        $row['mix']['quantize']=(bool)$row['mix']['quantize'];
     }
     return $rows;
 }
@@ -28,7 +31,8 @@ function boardVolume(mixed $value):bool {
 // Ingebouwde geluiden hebben een vaste sleutel en gebruiken geen upload.
 function boardBuiltin(string $source):bool {
     return preg_match('/^fx:(?:toot|horn|boing|clap|kick|hat|whistle|bubbles|siren)$/D',$source)===1
-        ||preg_match('/^sample:(?:0[1-9]|[1-4][0-9]|50)$/D',$source)===1;
+        ||preg_match('/^sample:(?:0[1-9]|[1-4][0-9]|50)$/D',$source)===1
+        ||preg_match('/^drop:(?:0[1-9]|[1-3][0-9]|4[0-5])$/D',$source)===1;
 }
 
 // Lokale tegelopnames worden door de studio zelf als mono PCM16 op 32 kHz gemaakt.
@@ -50,6 +54,11 @@ function readBoard():array {
         !is_int($mix->bass??null)||abs($mix->bass)>12||
         !is_int($mix->treble??null)||abs($mix->treble)>12)
         fail('Kies een hoofdvolume van 0 tot 100 en lage en hoge tonen tussen -12 en +12 dB.');
+    $mix=(object)((array)$mix+BOARD_MIX_DEFAULT);
+    if(!is_int($mix->tempo)||($mix->tempo!==0&&($mix->tempo<60||$mix->tempo>190)))
+        fail('Kies het originele tempo of een tempo van 60 tot 190 bpm.');
+    if(!is_bool($mix->quantize)||!is_int($mix->filter)||abs($mix->filter)>100)
+        fail('Controleer de maatinstelling en kies een filterwaarde tussen -100 en +100.');
     $pads=[];$uploads=[];
     foreach($board->pads as $i=>$pad){
         if(!is_string($pad->name??null)||mb_strlen($pad->name)>40||preg_match('/[\x00-\x1f\x7f]/',$pad->name)||
@@ -130,6 +139,8 @@ function saveBoard(string $person):int {
         $id=(int)$db->lastInsertId();
         query('INSERT INTO board_mix(board,master,bass,treble) VALUES(?,?,?,?)',
             [$id,$mix->master,$mix->bass,$mix->treble]);
+        query('INSERT INTO board_live(board,tempo,quantize,filter) VALUES(?,?,?,?)',
+            [$id,$mix->tempo,(int)$mix->quantize,$mix->filter]);
         $db->exec('COMMIT');
         return $id;
     }catch(Throwable $e){

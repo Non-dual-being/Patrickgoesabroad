@@ -35,6 +35,12 @@ function db(): PDO {
             bass INTEGER NOT NULL CHECK(bass BETWEEN -12 AND 12),
             treble INTEGER NOT NULL CHECK(treble BETWEEN -12 AND 12)
         );
+        CREATE TABLE IF NOT EXISTS board_live (
+            board INTEGER PRIMARY KEY REFERENCES boards(id) ON DELETE CASCADE,
+            tempo INTEGER NOT NULL CHECK(tempo=0 OR tempo BETWEEN 60 AND 190),
+            quantize INTEGER NOT NULL CHECK(quantize IN (0,1)),
+            filter INTEGER NOT NULL CHECK(filter BETWEEN -100 AND 100)
+        );
         CREATE TABLE IF NOT EXISTS board_clips (
             id TEXT PRIMARY KEY, trip TEXT NOT NULL, mime TEXT NOT NULL, sha256 TEXT NOT NULL,
             UNIQUE(trip,sha256)

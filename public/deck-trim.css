@@ -11,7 +11,7 @@
 .dk-cut-head { gap: .75rem; font-size: .79rem; line-height: 1.2 }
 .dk-cut-head output { margin-right: auto; font-weight: 700 }
 .dk-cut-head button { color: #ffd365; min-height: 33px }
-.dk-cut-head button:disabled { cursor: default }
+.dk-trim button:disabled { cursor: default }
 .dk-trim-wave {
   position: relative;
   background: #061f32;
@@ -43,6 +43,10 @@
 .dk-cut-selection i:first-child { left: -2px; top: -2px; border-bottom-right-radius: 6px }
 .dk-cut-selection i:last-child { right: -2px; bottom: -2px; border-top-left-radius: 6px }
 .dk-cut-selection i::before { content: ''; width: 5px; height: 12px; border-inline: 1.5px solid #102f48 }
+.dk-cut-ruler, .dk-cut-skip { display: flex; align-items: center; justify-content: space-between }
+.dk-cut-ruler { color: #b6e4e6; margin-top: .2rem; font-size: .71rem }
+.dk-cut-skip { margin-top: .5rem; gap: .3rem; font-size: .83rem }
+.dk-cut-skip button { background: #254962; color: #ffd365; border-radius: 7px; padding: 0 .65rem; min-height: 34px }
 .dk-cut-times { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem }
 .dk-cut-field span { display: block; margin: .25rem 0 .15rem; color: #b6e4e6; font-size: .76rem; font-weight: 700 }
 .dk-cut-field>div { border-radius: 8px; background: #2a4b64 }

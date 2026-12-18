@@ -6,8 +6,9 @@
   const level = percent => Math.max(0, Math.min(1, percent / 100));
   // Een lus kan hooguit een achtste noot stilte nodig hebben. Ook bij
   // de heliumstem (1,65x) moet daarvoor ruimte in dezelfde buffer zijn.
-  const slowest = Math.min(...Object.values(window.patrickBeats).map(b => b[1]));
+  const slowest = 60;
   const padding = Math.ceil(hz * 1.65 * 30 / slowest) + 2;
+  const clampTempo = bpm => Math.min(190,Math.max(slowest,bpm));
 
   // Originele geluiden, met lengtes op een rooster van 120 bpm.
   function sample(name) {
@@ -111,6 +112,7 @@
   window.patrickDeckAudio = function({onPad, onBeat, onTick, onTake, onError}) {
     let ctx, bus, master, take, worklet, destroyed = false;
     let bass, treble, analyser;
+    let sweep = 0, paths, snap = false;
     const meterData = new Float32Array(2048);
     const settings = {master:85,bass:0,treble:0};
     const cache = new Map(), loading = new Map(), voices = new Map();
@@ -129,6 +131,45 @@
       treble.gain.setTargetAtTime(settings.treble, now, .012);
     }
 
+    // Drie vaste paden, zodat de middenstand het onbewerkte signaal geeft
+    // en ook een snelle wisseling tussen hoog- en laagdoorlaat soepel klinkt.
+    function filter(value,initial = false) {
+      if (!Number.isFinite(value)) return;
+      sweep = Math.max(-100,Math.min(100,value));
+      if (!paths || destroyed) return;
+      const now = ctx.currentTime;
+      const set = (param,x) => {
+        if (initial) param.value = x;
+        else param.setTargetAtTime(x,now,.01);
+      };
+      for (const {bank,send,fx} of paths) {
+        const selected = Math.sign(sweep) === bank;
+        if (selected && fx) {
+          const top = ctx.sampleRate / 2;
+          const cut = bank < 0 ? top * (90 / top) ** (-sweep/100) : 20 * (Math.min(top*.8,6500) / 20) ** (sweep/100);
+          set(fx.frequency,cut);
+        }
+        set(send.gain,selected ? 1 : 0);
+      }
+    }
+
+    // Rond uitsluitend rekenruis bij een telgrens af. Zo valt een tik precies
+    // op de tel niet door Math.ceil een halve tel te laat.
+    function cycles(v,now,period = v.beat) {
+      const n = Math.max(0,now - v.start) / period;
+      return Math.abs(n - Math.round(n)) < 1e-9 ? Math.round(n) : n;
+    }
+    function performance() {
+      const music = voices.get(backing);
+      const now = ctx?.currentTime || 0, pads = {};
+      for (const [i,v] of voices) {
+        if (i === backing || i === -1 || v.start == null) continue;
+        const phase = cycles(v,now,v.period);
+        pads[i] = v.loop ? phase % 1 : Math.min(1,phase);
+      }
+      return {bpm:music?.bpm ?? 0,position:music?.start != null ? cycles(music,now) : 0,pads};
+    }
+
     function meter() {
       let peak = 0, step = -1;
       if (destroyed || ctx?.state !== 'running') return {peak,step};
@@ -136,7 +177,7 @@
       for (const sample of meterData) peak = Math.max(peak,Math.abs(sample));
       const music = voices.get(backing);
       if (music?.start != null && ctx.currentTime >= music.start) {
-        step = Math.floor((ctx.currentTime - music.start) / music.beat) % 4;
+        step = Math.floor(cycles(music,ctx.currentTime)) % 4;
       }
       return {peak:Math.min(1,peak),step};
     }
@@ -159,7 +200,20 @@
           const x = (i / 2048 - 1)*5;
           return Math.abs(x) < .7 ? x : Math.sign(x)*(.7 + .28*Math.tanh((Math.abs(x)-.7)/.28));
         });
-        bus.connect(bass).connect(treble).connect(master).connect(ctx.destination);
+        bus.connect(bass).connect(treble);
+        paths = [-1,0,1].map(bank => {
+          const send = ctx.createGain();
+          const fx = bank ? ctx.createBiquadFilter() : null;
+          if (fx) {
+            fx.type = bank < 0 ? 'lowpass' : 'highpass';
+            fx.Q.value = -3; // Vlakke respons tot de kantelfrequentie.
+            treble.connect(fx);
+          }
+          (fx || treble).connect(send).connect(master);
+          return {bank,send,fx};
+        });
+        filter(sweep,true);
+        master.connect(ctx.destination);
         master.connect(analyser);
       }
       if (ctx.state !== 'running') await ctx.resume();
@@ -242,7 +296,7 @@
       node.onended = null;
       out.gain.cancelScheduledValues(at);
       out.gain.setTargetAtTime(0, at, .002);
-      if (v.start != null) node.stop(at + .012);
+      if (v.start != null) node.stop(v.start > at ? at : at + .012);
       v.oscillator?.stop(at + .012);
       setTimeout(() => { out.disconnect(); node.disconnect(); }, 40);
       v.start = v.node = v.output = v.oscillator = null;
@@ -255,10 +309,7 @@
       if (i === backing) onBeat('none'); else onPad(i,false);
     }
 
-    // Eén afspeelklok voor het hele bord. Web Audio herhaalt de buffer zelf,
-    // ook wanneer het tabblad weinig tijd krijgt van de browser.
-    function launch(i,v) {
-      const music = voices.get(backing);
+    function startNode(i,v,at,end) {
       const {sound,seconds} = v.audio;
       const src = v.node = ctx.createBufferSource();
       v.output = ctx.createGain();
@@ -271,18 +322,30 @@
         if (v.effect === 'echo') v.tail = setTimeout(ended,680);
         else ended();
       };
+      // Compenseer afronding naar hele samples zonder de afwijking bij elke lus te herhalen.
+      src.playbackRate.value = end / v.period;
+      if (v.loop) {
+        src.loopEnd = end;
+        src.start(at);
+      } else src.start(at,0,seconds);
+      v.start = at;
+    }
 
+    // Eén afspeelklok voor het hele bord. Web Audio herhaalt de buffer zelf,
+    // ook wanneer het tabblad weinig tijd krijgt van de browser.
+    function launch(i,v) {
+      const music = voices.get(backing);
+      const {seconds} = v.audio;
       let at = ctx.currentTime, end = seconds;
       const speed = v.effect === 'chipmunk' ? 1.65 : v.effect === 'giant' ? .68 : 1;
       v.period = seconds / speed;
       if (i === backing) {
-        // De groove is precies 16 tellen. Gebruik zijn werkelijke samplelengte
-        // om ook bij een gebroken aantal samples per tel gelijk te blijven.
-        v.beat = seconds / 16;
+        v.beat = 60 / v.bpm;
+        v.period = 16 * v.beat;
         at += .02;
-      } else if (v.loop && music?.start != null) {
+      } else if (i !== -1 && v.loop && music?.start != null) {
         const unit = music.beat / 2;
-        const drum = /^fx:(hat|clap|kick)$/.test(v.source) && speed === 1;
+        const drum = /^(fx:(hat|clap|kick)|drop:0[1-9])$/.test(v.source) && speed === 1;
         // De drums zijn gemaakt op 120 bpm. Muziek uit de platenkoffer past
         // naadloos op hele tellen, bij voorkeur in blokken van vier. Beperk
         // de snelheidswijziging, zeker als er al een stemeffect actief is.
@@ -296,16 +359,12 @@
         v.period = count * unit;
         if (!drum && !sample) end = Math.max(seconds,Math.round(hz * v.period * speed) / hz);
         const grid = count % 2 ? unit : music.beat;
-        const steps = Math.max(0,Math.ceil((ctx.currentTime - music.start) / grid));
-        at = music.start + steps * grid;
+        at = music.start + Math.ceil(cycles(music,at,grid)) * grid;
+      } else if (i !== -1 && snap && music?.start != null) {
+        const grid = music.beat / 2;
+        at = music.start + Math.ceil(cycles(music,at,grid)) * grid;
       }
-      // Compenseer afronding naar hele samples zonder de afwijking bij elke lus te herhalen.
-      src.playbackRate.value = end / v.period;
-      if (v.loop) {
-        src.loopEnd = end;
-        src.start(at);
-      } else src.start(at,0,seconds);
-      v.start = at;
+      startNode(i,v,at,end);
     }
 
     async function play(i, pad, load) {
@@ -359,15 +418,48 @@
       if (loop) return sync(i,v);
       // Maak de huidige ronde af, zonder de aangevulde stilte mee te tellen.
       const round = Math.max(0,Math.floor((ctx.currentTime - v.start)/v.period));
+      v.start += round * v.period;
+      v.period *= v.audio.seconds / v.node.loopEnd;
       v.node.loop = false;
-      v.node.stop(v.start + round * v.period + v.audio.seconds / v.node.playbackRate.value);
+      v.node.stop(Math.max(ctx.currentTime,v.start + v.period));
     }
     const beatVolume = volume => padVolume(backing,volume);
-    async function beat(key,volume) {
-      if (voices.get(backing)?.key === key) { beatVolume(volume); return true; }
+    function quantize(enabled) { snap = Boolean(enabled); }
+
+    function tempo(bpm) {
+      const music = voices.get(backing);
+      if (!music || !Number.isFinite(bpm)) return;
+      const next = clampTempo(bpm);
+      if (music.bpm === next) return;
+      const ratio = music.bpm / next;
+      music.bpm = next;
+      if (music.start == null) return;
+      music.beat = 60 / next;
+      // Schaal elke tijd rond hetzelfde punt. Zo blijft de gespeelde fractie
+      // van elke lus gelijk terwijl alleen de snelheid van de bron verandert.
+      const now = ctx.currentTime, pivot = Math.max(now,music.start);
+      for (const [i,v] of voices) {
+        if (i === -1 || v.start == null) continue;
+        const at = pivot + (v.start - pivot) * ratio;
+        if (v.loop) v.period *= ratio;
+        if (i !== backing && v.start > pivot) {
+          // Een nog niet begonnen tik heeft een vast starttijdstip in Web Audio.
+          const end = v.loop ? v.node.loopEnd : v.audio.seconds;
+          retire(v);
+          startNode(i,v,at,end);
+        } else if (v.loop) {
+          v.start = at;
+          v.node.playbackRate.setValueAtTime(v.node.loopEnd / v.period,now);
+        }
+      }
+    }
+
+    async function beat(key,volume,bpm) {
+      const target = Number.isFinite(bpm) ? clampTempo(bpm) : window.patrickBeats[key]?.[1];
+      if (voices.get(backing)?.key === key) { beatVolume(volume); tempo(target); return true; }
       stopPad(backing);
       if (!Object.hasOwn(window.patrickBeats,key)) return false;
-      const started = await play(backing,{key,source:'beat:'+key,loop:true,volume});
+      const started = await play(backing,{key,source:'beat:'+key,loop:true,volume,bpm:target});
       if (started && voices.get(backing)?.key === key) {
         for (const [i,v] of voices) sync(i,v);
       }
@@ -465,6 +557,7 @@
       if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {});
     }
 
-    return {trigger,stopPad,padVolume,padLoop,beat,beatVolume,stopAll,record,finish,destroy,mix,meter};
+    return {trigger,stopPad,padVolume,padLoop,beat,beatVolume,stopAll,record,finish,destroy,
+      mix,meter,tempo,quantize,filter,performance};
   };
 })();
