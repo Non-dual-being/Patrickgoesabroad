@@ -1,0 +1,120 @@
+<?php
+declare(strict_types=1);
+if(PHP_SAPI!=='cli')exit;
+
+// Ieder verzoek draait in een eigen proces, net zoals op de webserver.
+// De tijdelijke reis, accounts en opnames staan volledig los van het echte boek.
+$tmp=sys_get_temp_dir().'/ph-board-'.bin2hex(random_bytes(10));
+if(!mkdir($tmp,0700))throw new RuntimeException('Geen testmap.');
+$n=0;
+function boardTest(string $code,int $status=200):void {
+    global $tmp,$n;
+    $script='putenv('.var_export('PH_DATA='.$tmp,true).');putenv('.var_export('PH_FAMILY='.$tmp,true).');'.
+        'require '.var_export(__DIR__.'/../app/core.php',true).';'.<<<'PHP'
+        register_shutdown_function(function(){echo 'status='.(http_response_code()?:200);});
+        function check($ok){if(!$ok)throw new RuntimeException('Afwijkende gegevens in mengpaneel');}
+        function wav($samples){
+            return 'RIFF'.pack('V',36+2*$samples).'WAVEfmt '.pack('VvvVVvv',16,1,1,32000,64000,2,16).
+                'data'.pack('V',2*$samples).str_repeat("\x34\x12",$samples);
+        }
+        function save($person='a'){
+            global $board;
+            $_POST['board']=json_encode($board,JSON_THROW_ON_ERROR);
+            return saveBoard($person);
+        }
+        $audio=str_repeat('a',32);$photo=str_repeat('b',32);
+        $board=['beat'=>'disco','volume'=>60,'pads'=>array_fill(0,9,[
+            'name'=>'Bubbels','source'=>'fx:bubbles','loop'=>true,'effect'=>'robot','volume'=>80
+        ])];
+        $_POST=['trip'=>'fr','title'=>'Eerste versie'];
+        PHP;
+    $proc=proc_open([PHP_BINARY,'-r',$script.$code],[1=>['pipe','w']],$pipes);
+    $out=stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    if(proc_close($proc)!==0||!str_ends_with($out,'status='.$status))
+        throw new RuntimeException('Test mengpaneel '.($n+1).' mislukt. '.$out);
+    $n++;
+}
+
+try{
+    file_put_contents($tmp.'/familie.php','<?php return ["a"=>"A","b"=>"B"];');
+    mkdir($tmp.'/uploads',0700);
+    boardTest(<<<'PHP'
+        foreach(['audio','photo','trip'] as $kind)
+            query("INSERT INTO entries(trip,person,kind,title,body,place,parent) VALUES ('fr','a',?,'Titel','','','')",[$kind]);
+        query("UPDATE entries SET trip='reis-3' WHERE id=3");
+        query("INSERT INTO media(id,entry,mime) VALUES (?,1,'audio/wav'),(?,2,'image/jpeg')",[$audio,$photo]);
+        file_put_contents(DATA.'/uploads/'.$audio,wav(3200));
+        check(validBoardWav(DATA.'/uploads/'.$audio));
+        check(boardState()===[]);
+        PHP);
+    boardTest('save("onbekend");',401);
+    boardTest('$_POST["trip"]="onbekend";save();',422);
+    boardTest('$_POST["title"]="  ";save();',422);
+    boardTest('array_pop($board["pads"]);save();',422);
+    boardTest('$board["pads"][8]["source"]="fx:anders";save();',422);
+    boardTest('$board["pads"][2]["loop"]="true";save();',422);
+    boardTest('$board["pads"][7]["effect"]="anders";save();',422);
+    boardTest('$board["pads"][3]["source"]="local:3";save();',422);
+    boardTest('$board["pads"][5]["volume"]=101;save();',422);
+    boardTest('$board["beat"]="anders";save();',422);
+    boardTest('$_POST["trip"]="hr";$board["pads"][0]["source"]="radio:".$audio;save();',422);
+    boardTest(<<<'PHP'
+        $board['pads'][0]['source']='radio:'.$audio;
+        $board['pads'][8]['source']='radio:'.$photo;
+        save();
+        PHP,422);
+    boardTest(<<<'PHP'
+        check(boardState()===[] && count(glob(DATA.'/uploads/*'))===1);
+        check((int)query('SELECT count(*) FROM board_clips')->fetchColumn()===0);
+        $board['pads'][0]['source']=$board['pads'][1]['source']='radio:'.$audio;
+        $board['pads'][2]['source']='';
+        check(save()===1);
+        $first=boardState()[0];
+        $source=$first['pads'][0]['source'];
+        check(str_starts_with($source,'clip:') && $source===$first['pads'][1]['source']);
+        check($first['parent']===null && $first['person']==='a' && $first['pads'][2]['source']==='');
+        $_POST['title']='Mijn eigen versie';
+        $_POST['parent']='1';
+        $board['pads'][0]['source']=$source;
+        $board['pads'][0]['name']='Nieuwe naam';
+        $board['pads'][1]['effect']='echo';
+        $board['beat']='party';
+        check(save('b')===2);
+        [$second,$original]=boardState();
+        check($original===$first && $second['parent']===1 && $second['person']==='b' && $second['beat']==='party');
+        check($second['pads'][1]['source']===$source && $second['pads'][1]['effect']==='echo');
+        check((int)query('SELECT count(*) FROM board_clips')->fetchColumn()===1);
+        PHP);
+    boardTest('$_POST["trip"]="hr";$_POST["parent"]="1";save();',422);
+    boardTest('$_POST["trip"]="hr";$board["pads"][0]["source"]=boardState()[0]["pads"][0]["source"];save();',422);
+    boardTest(<<<'PHP'
+        $versions=boardState();
+        $_POST['id']='1';
+        removeEntry('a');
+        $source=$versions[0]['pads'][0]['source'];
+        check(!is_file(DATA.'/uploads/'.$audio));
+        check(file_get_contents(DATA.'/uploads/'.substr($source,5))===wav(3200));
+        check($versions===boardState());
+        $board['pads'][0]['source']=$source;
+        $_POST['parent']='2';
+        check(save('a')===3 && boardState()[0]['parent']===2);
+        PHP);
+    boardTest(<<<'PHP'
+        $file=DATA.'/bad.wav';
+        file_put_contents($file,wav(31*32000));check(!validBoardWav($file));
+        file_put_contents($file,substr_replace(wav(2000),pack('V',44100),24,4));
+        clearstatcache();check(!validBoardWav($file));
+        file_put_contents($file,wav(30*32000));clearstatcache();check(validBoardWav($file));
+        $_POST['trip']='reis-3';check(save('b')===4);
+        $_POST['id']='3';removeEntry('a');
+        PHP,422);
+    boardTest('check(validTrip("reis-3") && count(boardState())===4);');
+    echo "$n mengpaneeltests geslaagd.\n";
+}finally{
+    foreach(glob($tmp.'/uploads/*') as $path)unlink($path);
+    if(is_dir($tmp.'/uploads'))rmdir($tmp.'/uploads');
+    foreach(['familie.php','boek.sqlite','boek.sqlite-journal','bad.wav'] as $name)
+        if(is_file($tmp.'/'.$name))unlink($tmp.'/'.$name);
+    rmdir($tmp);
+}

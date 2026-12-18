@@ -30,7 +30,9 @@ const entries=()=>state.rows.filter(r=>r.trip===trip.id);
 const projectPhotos=id=>pics.filter(p=>p.trip===id).concat(state.rows.filter(r=>r.trip===id).flatMap(r=>r.files.filter(f=>f.mime.startsWith('image/')).map(f=>({id:f.id,caption:r.title,trip:r.trip,entry:r}))));
 const photos=()=>projectPhotos(trip.id);
 const stories=()=>originals.filter(o=>o.trip===trip.id).concat(entries().filter(r=>r.kind==='story'||r.kind==='idea'));
-const soundboard=window.patrickRadio({a,icon,esc,media,section,item,first,own,entries,notify,effect,stopAudio,compose,getState:()=>state,getTrip:()=>trip});
+const deck=window.patrickDeck({api,esc,icon,first,media,notify,modal,close,dialog,entries,main,
+  state:()=>state,project:()=>trip,apply:data=>{state=data}});
+const soundboard=window.patrickRadio({a,icon,esc,media,section,item,first,own,entries,notify,effect,stopAudio,compose,getState:()=>state,getTrip:()=>trip,deckLink:deck.launch});
 let selectedAlbum='', pendingFocus;
 let cachedState,albumCache;
 function allAlbums(){
@@ -73,7 +75,7 @@ function labels(){
   trips=[...baseTrips,...state.rows.filter(r=>r.kind==='trip').map(r=>({id:r.trip,name:r.title,label:r.place||'Onze reis',image:r.files[0]?media(r.files[0].id):null,lat:r.lat,lng:r.lng,entry:r}))];
   const [id,pg,book]=location.hash.slice(1).split('/');
   trip=trips.find(x=>x.id===id)||trips[0];
-  here=cards.some(c=>c[0]===pg)?pg:'home';
+  here=pg==='deck'||cards.some(c=>c[0]===pg)?pg:'home';
   selectedAlbum=here==='photos'&&findAlbum(book)?book:'';
 }
 function go(pg,id=trip.id,book=''){
@@ -82,11 +84,12 @@ function go(pg,id=trip.id,book=''){
   if(hash===location.hash)render();else location.hash=hash;
 }
 function render(toTop=true){
+  deck.leave();
   if(map){map.remove();map=null}stopAudio();albumMusic.stop(true);labels();
   photoTools.reset(toTop);
   document.title=trip.name+' · Patrick Holidays';
   $('#top').innerHTML=`<div class="bar">${nav('home','<img src="assets/patrick.svg" alt="">Patrick Holidays','logo')}
-  <nav>${a('trips','Reizen '+icon('down',15),here==='home'?'active':'')}${[cards[0],cards[2],cards[1],cards[3]].map(([key,title])=>nav(key,title,key===here?'active':'')).join('')}</nav>
+  <nav>${a('trips','Reizen '+icon('down',15),here==='home'?'active':'')}${[cards[0],cards[2],cards[1],cards[3]].map(([key,title])=>nav(key,title,key===here||key==='radio'&&here==='deck'?'active':'')).join('')}</nav>
   <div class="tools">${a('add',icon('plus')+'<span>Toevoegen</span>','btn red addBtn')}${a('profile',first(state.person)[0],'avatar')}${a('menu',icon('menu',26),'menu')}</div></div>`;
   $('.menu').ariaLabel='Menu';$('.avatar').ariaLabel='Profiel van '+first(state.person);$('.addBtn').ariaLabel='Toevoegen';
   $('#footProfile').textContent=state.people[state.person]+(state.local?' · Wamp':'');
@@ -94,6 +97,7 @@ function render(toTop=true){
   if(here==='stories')main.innerHTML=section('Verhalen','story','Verhaal schrijven')+storyFeed()+'</section>';
   if(here==='photos')album();
   if(here==='radio')soundboard.render();
+  if(here==='deck')deck.render(location.hash.split('/')[2]);
   if(here==='map')atlas();
   if(toTop)scrollTo(0,0)
 }
@@ -125,6 +129,7 @@ function storyFeed(){
    return list.length?`<div class="stories">${list.map(r=>`<button class="story" data-act="story" data-v="${r.id}">${(r.cover||r.scenes?.length||r.files?.length||findAlbum(r.album)?.photos.length)?pic(r.cover||r.scenes?.[0]?.pic||r.files?.[0]?.id||findAlbum(r.album).photos[0].id,r.title):item('journal')}<div>${tag((r.place||trip.name)+' · '+state.people[r.person].split(' ')[0])}<h3>${esc(r.title)}</h3><p>${esc((r.lead||r.body).slice(0,155))}</p><span class="link">${r.id==='geel'?'Volg de gele route':'Lees verder'}</span></div></button>`).join('')}</div>`:`<div class="empty">${item('journal')}<div><h3>${trip.id==='hr'?'Wie kent er een korte wandeling?':'De eerste bladzijde is nog leeg.'}</h3><p>${trip.id==='hr'?'Liefst eentje die ook weer beneden uitkomt. Prik je ideeën alvast op de kaart.':'Schrijf een verhaal of voeg een herinnering toe.'}</p>${a('compose','Ik weet wel iets','link',trip.id==='hr'?'idea':'story')}</div></div>`
 }
 function clean(){
+  deck.clean();
   photoTools.cleanup();
   if(picker){picker.remove();picker=null}
   clearTimeout(timer);
@@ -423,7 +428,7 @@ document.addEventListener('click',async e=>{
  case 'choose':go('home',v);break;
  case 'menu':modal('<h2>Menu</h2><div class="profiles">'+a('trips','Reizen','')+cards.map(([k,t])=>nav(k,t)).join('')+a('profile','Mijn profiel','')+'</div>');break;
  case 'profile':profile();break;
- case 'logout':await api('logout',new FormData());location.reload();break;
+ case 'logout':await deck.logout();break;
  case 'switch':await update('switch',v);notify('Je test nu als '+state.people[v]);break;
  case 'story':story(v);break;
  case 'step':story(activeStory.id,Number(v));break;

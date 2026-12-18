@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__.'/audio.php';
+require_once __DIR__.'/boards.php';
 require_once __DIR__.'/photos.php';
 const ROOT = __DIR__.'/..';
 define('DATA', getenv('PH_DATA') ?: ROOT.'/runtime');
@@ -23,6 +24,15 @@ function db(): PDO {
         CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT NOT NULL, trip TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, place TEXT NOT NULL, lat REAL, lng REAL, parent TEXT NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY, entry INTEGER NOT NULL REFERENCES entries(id) ON DELETE CASCADE, mime TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS limited (key TEXT PRIMARY KEY, at INTEGER, hits INTEGER);
+        CREATE TABLE IF NOT EXISTS boards (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, trip TEXT NOT NULL, person TEXT NOT NULL,
+            title TEXT NOT NULL, parent INTEGER REFERENCES boards(id), beat TEXT NOT NULL,
+            volume INTEGER NOT NULL, pads TEXT NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS board_clips (
+            id TEXT PRIMARY KEY, trip TEXT NOT NULL, mime TEXT NOT NULL, sha256 TEXT NOT NULL,
+            UNIQUE(trip,sha256)
+        );
         CREATE TABLE IF NOT EXISTS photo_edits (
             photo TEXT PRIMARY KEY, version INTEGER NOT NULL,
             albums TEXT, track INTEGER REFERENCES entries(id) ON DELETE SET NULL, location TEXT
@@ -161,10 +171,14 @@ function changeSound(string $person,bool $detach):void {
     linkSound($person,$trip,$album,$track,$detach);
     db()->exec('COMMIT');
 }
+function validTrip(string $trip):bool {
+    return in_array($trip,SCOPE,true) ||
+        (bool)query("SELECT 1 FROM entries WHERE kind='trip' AND ('reis-' || id)=?",[$trip])->fetchColumn();
+}
 function add(string $person):void{
     $trip=field('trip');$kind=field('kind');$parent=field('parent');
     $title=field('title',100);$body=field('body',6000);$place=field('place',120);
-    if(!in_array($trip,SCOPE,true) && !query("SELECT 1 FROM entries WHERE kind='trip' AND ('reis-' || id)=?",[$trip])->fetchColumn())fail('Deze reis bestaat niet.');
+    if(!validTrip($trip))fail('Deze reis bestaat niet.');
     if(!in_array($kind,['story','photo','audio','trip','idea','reply','album'],true))fail('Kies een soort herinnering.');
     if($title===''||($body===''&&in_array($kind,['story','reply','idea'])))fail('Er ontbreekt nog tekst.');
     if($kind==='reply'){
@@ -232,6 +246,9 @@ function removeEntry(string $person):void{
     $db=db();$db->exec('BEGIN IMMEDIATE');
     $row=query('SELECT * FROM entries WHERE id=? AND person=?',[$id,$person])->fetch();
     if(!$row)fail('Alleen de maker kan dit weghalen.',403);
+    if($row['kind']==='trip'&&query('SELECT 1 FROM boards WHERE trip=? LIMIT 1',[$row['trip']])->fetchColumn()){
+        $db->exec('ROLLBACK');fail('Deze reis bevat nog een bewaard mengpaneel.');
+    }
     if(query("SELECT 1 FROM entries WHERE parent=? OR (album=? AND kind<>'photo') OR (?='trip' AND trip=? AND id<>?)",[$id,$id,$row['kind'],$row['trip'],$id])->fetchColumn()){
         $db->exec('ROLLBACK');fail('Er zijn nog bijdragen aan gekoppeld.');
     }

@@ -124,6 +124,8 @@
     return pcm;
   }
 
+  window.patrickGroove = groove;
+  window.patrickWav = wav;
   window.patrickMix = async function (sourceFile, {
     beat = 'none', beatFile, volume = .4, effect = 'none', amount = .65
   } = {}) {

@@ -95,6 +95,7 @@ window.patrickRadio = function (env) {
     const tabs = ['Alles', ...genres.filter(g => all.some(r => genreOf(r) === g))];
     const stamp = '<span class="rp-stamp">FM</span>';
     document.querySelector('#main').innerHTML = section('Radio Patrick', 'audio', 'Geluid toevoegen') + `
+      ${env.deckLink()}
       <div class="rp-board">
         <div class="cassette rp-player">
           <div class="rp-heading">${stamp}<span>Radio Patrick</span><strong>90.6</strong></div>

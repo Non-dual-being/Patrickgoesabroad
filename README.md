@@ -2,6 +2,16 @@
 
 Patrick Holidays is een besloten reisboek. Elke vakantie heeft een eigen kaart, albums, verhalen en geluiden. De kaart doorzoekt ook de tekst van de scènes. Je kunt samen aan dezelfde reis werken en je eigen bijdragen verwijderen.
 
+## DJ Patrick
+
+Open **Radio Patrick → Open mengpaneel** in een reis. Tik op de negen tegels of speel met de toetsen 1 t/m 9. Met **Loop** blijft een tegel spelen tot je hem weer aantikt. Kies een beat en speel de onderste drie drumtegels in een loop om op de maat te beginnen. Met **Stop alles** of Escape rond je de opname af en stop je de geluiden.
+
+Met de schuifjes op een tegel kies je het geluid, het effect en het volume. Je kunt ook een bestand op een tegel slepen. Microfoonopnames en uploads voor een tegel gebruiken maximaal de eerste 30 seconden. Een nummer van Radio Patrick kun je in zijn geheel gebruiken.
+
+**Bord bewaren** maakt per reis een nieuwe versie met een eigen naam, maker en verwijzing naar het oorspronkelijke bord. Ook als een radiobijdrage wordt verwijderd, blijft de kopie op een bewaard bord afspeelbaar. Via **Borden** kun je ook met een leeg bord beginnen.
+
+**Mix opnemen** neemt tot drie minuten van het mengpaneel op. Luister terug, download het WAV-bestand of zet het met een titel en genre op Radio Patrick. De mix en het bord bewaar je apart. Onbewaarde opnames en wijzigingen blijven alleen in het geopende tabblad beschikbaar.
+
 ## Radio, albums en adressen
 
 Radio Patrick zet de nieuwste opnames van de gekozen reis bovenaan. In de Mixstudio kun je opnames met een beat en een stemeffect beluisteren. De browser maakt de mix lokaal en stuurt bij het opslaan alleen het resultaat als WAV naar de server. Zonder bewerking blijft het bestandsformaat gelijk. Met Remix bewaar je een nieuwe versie naast het origineel.
@@ -36,6 +46,8 @@ De repository bevat de applicatie en de lokale startbestanden. Het persoonlijke 
 - De Wamp-scripts gaan uit van de paden onder `C:\wamp64` en de daar geïnstalleerde versies van PHP en Apache. De lokale privébestanden staan onder `sites\patrickholidays`.
 
 ## Controleren
+
+Voer `php bin/test-boards.php` uit voor de tests van de negen tegels, versiegeschiedenis, reisscheiding en het behoud van geluiden.
 
 Voer `php bin/test-audio.php` uit voor de regressietests van de audiobestanden. Een opname heeft een instelbare limiet van één, twee of drie minuten. Kortere fragmenten zijn welkom. De server controleert zelf de lengte. De uploadlimiet is 16 MB per bestand en 48 MB per bijdrage.
 

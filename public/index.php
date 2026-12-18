@@ -62,12 +62,13 @@ if($action==='media'){
         serve(FAMILY.'/album/'.$n.'.jpg','image/jpeg');
     }
     if(!preg_match('/^[a-f0-9]{32}$/D',$id))fail('Onbekend bestand',404);
-    $type=query('SELECT mime FROM media WHERE id=?',[$id])->fetchColumn();
+    $type=query('SELECT mime FROM media WHERE id=? UNION ALL SELECT mime FROM board_clips WHERE id=?',[$id,$id])->fetchColumn();
     if(!$type)fail('Onbekend bestand',404);
     serve(DATA.'/uploads/'.$id,$type);
 }
 if($action!==''){
     if($post&&$action==='add')add($user);
+    elseif($post&&$action==='board')$savedBoard=saveBoard($user);
     elseif($post&&$action==='photos')changePhotos($user);
     elseif($post&&$action==='geocode'){
         require ROOT.'/app/geocode.php';
@@ -77,7 +78,8 @@ if($action!==''){
     elseif($post&&$action==='remove')removeEntry($user);
     elseif($action!=='list'&& !($post&&$action==='switch'&&localTest()))fail('Onbekende actie.',404);
     db()->beginTransaction();
-    $snapshot=['person'=>$user,'people'=>PEOPLE,'local'=>localTest(),'rows'=>listAll(),'photos'=>photoState()];
+    $snapshot=['person'=>$user,'people'=>PEOPLE,'local'=>localTest(),'rows'=>listAll(),'photos'=>photoState(),'boards'=>boardState()];
+    if(isset($savedBoard))$snapshot['savedBoard']=$savedBoard;
     db()->commit();
     respond($snapshot);
 }
@@ -92,6 +94,7 @@ if($action!==''){
 <?php if($user):?>
 <link rel="stylesheet" href="atlas.css?v=6">
 <link rel="stylesheet" href="radio.css?v=5">
+<link rel="stylesheet" href="deck.css?v=1">
 <?php endif;?>
 <link rel="stylesheet" href="boeken.css?v=5">
 <?php if($user):?><link rel="stylesheet" href="photos.css?v=6"><?php endif;?>
@@ -110,8 +113,11 @@ if($action!==''){
 <script src="assets/leaflet.js" defer></script>
 <script src="welkom.js?v=4" defer></script>
 <script src="atlas.js?v=6" defer></script>
-<script src="mixer.js?v=5" defer></script>
-<script src="radio.js?v=5" defer></script>
+<script src="mixer.js?v=7" defer></script>
+<script src="deck-audio.js?v=1" defer></script>
+<script src="deck-clips.js?v=1" defer></script>
+<script src="deck.js?v=1" defer></script>
+<script src="radio.js?v=7" defer></script>
 <script src="albums.js?v=5" defer></script>
 <script src="photos.js?v=6" defer></script>
-<?php endif;?><script src="<?=$user?'?do=journaal&amp;v=6':'site.js?v=2'?>" defer></script></body></html>
+<?php endif;?><script src="<?=$user?'?do=journaal&amp;v=7':'site.js?v=2'?>" defer></script></body></html>
